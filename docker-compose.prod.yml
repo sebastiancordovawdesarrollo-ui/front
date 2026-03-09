@@ -1,0 +1,8 @@
+version: "3.9"
+
+services:
+  react-prod:
+    build: .
+    container_name: frontend
+    ports:
+      - "80:80"

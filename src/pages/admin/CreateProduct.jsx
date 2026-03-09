@@ -1,0 +1,263 @@
+import { useState } from "react";
+import { useDispatch } from "react-redux";
+import { addProduct, setLoading, setError } from "../../redux/slices/productSlice";
+import { createProductRequest } from "../../services/productService";
+
+function CreateProduct() {
+
+  const dispatch = useDispatch();
+
+  const [name,setName] = useState("");
+  const [price,setPrice] = useState("");
+  const [description,setDescription] = useState("");
+  const [images,setImages] = useState([]);
+
+  const handleImages = (e)=>{
+
+    const files = Array.from(e.target.files);
+
+    setImages((prevImages)=>{
+
+      const availableSlots = 6 - prevImages.length;
+
+      if(availableSlots <= 0){
+        alert("Solo puedes subir máximo 6 imágenes");
+        return prevImages;
+      }
+
+      const filesToAdd = files.slice(0,availableSlots);
+
+      const newImages = filesToAdd.map((file)=>({
+        file,
+        url: URL.createObjectURL(file),
+        isMain:false
+      }));
+
+      const merged = [...prevImages,...newImages];
+
+      if(!merged.some(img=>img.isMain) && merged.length > 0){
+        merged[0].isMain = true;
+      }
+
+      return merged;
+
+    });
+
+    e.target.value = null;
+  };
+
+  const setMainImage = (index)=>{
+
+    const newImages = images.map((img,i)=>({
+      ...img,
+      isMain: i === index
+    }));
+
+    setImages(newImages);
+  };
+
+  const removeImage = (index)=>{
+
+    const newImages = images.filter((_,i)=>i !== index);
+
+    if(newImages.length > 0 && !newImages.some(img=>img.isMain)){
+      newImages[0].isMain = true;
+    }
+
+    setImages(newImages);
+  };
+
+  const handleSubmit = async (e)=>{
+
+    e.preventDefault();
+
+    try{
+
+      dispatch(setLoading(true));
+
+      const formData = new FormData();
+
+      formData.append("name",name);
+      formData.append("price",price);
+      formData.append("description",description);
+
+      images.forEach((img)=>{
+        formData.append("images",img.file);
+      });
+
+      const mainIndex = images.findIndex(img=>img.isMain);
+
+      formData.append("mainImageIndex",mainIndex);
+
+      const res = await createProductRequest(formData);
+
+      dispatch(addProduct(res.data));
+
+      setName("");
+      setPrice("");
+      setDescription("");
+      setImages([]);
+
+    }catch(error){
+
+      dispatch(setError(error.message));
+
+    }finally{
+
+      dispatch(setLoading(false));
+
+    }
+
+  };
+
+  return(
+
+    <div className="max-w-4xl mx-auto p-6">
+
+      <h1 className="text-2xl font-bold mb-6">
+        Crear producto
+      </h1>
+
+      <form
+        onSubmit={handleSubmit}
+        className="bg-white shadow rounded-xl p-6 space-y-6"
+      >
+
+        {/* nombre */}
+        <div>
+
+          <label className="block font-medium mb-1">
+            Nombre
+          </label>
+
+          <input
+            className="w-full border rounded-lg p-2"
+            placeholder="Nombre del producto"
+            value={name}
+            onChange={(e)=>setName(e.target.value)}
+            required
+          />
+
+        </div>
+
+        {/* precio */}
+        <div>
+
+          <label className="block font-medium mb-1">
+            Precio
+          </label>
+
+          <input
+            type="number"
+            className="w-full border rounded-lg p-2"
+            placeholder="Precio"
+            value={price}
+            onChange={(e)=>setPrice(e.target.value)}
+            required
+          />
+
+        </div>
+
+        {/* descripcion */}
+        <div>
+
+          <label className="block font-medium mb-1">
+            Descripción
+          </label>
+
+          <textarea
+            className="w-full border rounded-lg p-2"
+            rows="3"
+            placeholder="Descripción"
+            value={description}
+            onChange={(e)=>setDescription(e.target.value)}
+          />
+
+        </div>
+
+        {/* subir imagenes */}
+        <div>
+
+          <label className="block font-medium mb-2">
+            Imágenes ({images.length}/6)
+          </label>
+
+          <input
+            type="file"
+            multiple
+            accept="image/*"
+            onChange={handleImages}
+            disabled={images.length >= 6}
+            className="w-full border rounded-lg p-2"
+          />
+
+        </div>
+
+        {/* preview */}
+        {images.length > 0 && (
+
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+
+            {images.map((img,index)=>(
+
+              <div
+                key={index}
+                className="border rounded-lg p-2"
+              >
+
+                <img
+                  src={img.url}
+                  alt=""
+                  className="w-full h-32 object-cover rounded"
+                />
+
+                <div className="flex items-center justify-between mt-2">
+
+                  <label className="flex items-center gap-1 text-sm">
+
+                    <input
+                      type="radio"
+                      name="mainImage"
+                      checked={img.isMain}
+                      onChange={()=>setMainImage(index)}
+                    />
+
+                    Principal
+
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={()=>removeImage(index)}
+                    className="text-red-500 text-sm"
+                  >
+                    eliminar
+                  </button>
+
+                </div>
+
+              </div>
+
+            ))}
+
+          </div>
+
+        )}
+
+        {/* guardar */}
+        <button
+          type="submit"
+          className="w-full bg-green-600 text-white py-3 rounded-lg font-semibold hover:bg-green-700"
+        >
+          Guardar producto
+        </button>
+
+      </form>
+
+    </div>
+
+  );
+
+}
+
+export default CreateProduct;
