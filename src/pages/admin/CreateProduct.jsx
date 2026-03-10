@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useDispatch } from "react-redux";
 import { addProduct, setLoading, setError } from "../../redux/slices/productSlice";
 import { createProductRequest } from "../../services/productService";
-
+import toast from "react-hot-toast";
 function CreateProduct() {
 
   const dispatch = useDispatch();
@@ -11,6 +11,8 @@ function CreateProduct() {
   const [price,setPrice] = useState("");
   const [description,setDescription] = useState("");
   const [images,setImages] = useState([]);
+
+  const [loading,setLocalLoading] = useState(false);
 
   const handleImages = (e)=>{
 
@@ -70,7 +72,8 @@ function CreateProduct() {
   const handleSubmit = async (e)=>{
 
     e.preventDefault();
-
+    setLocalLoading(true);
+    const toastId = toast.loading("Creando producto...");
     try{
 
       dispatch(setLoading(true));
@@ -93,19 +96,27 @@ function CreateProduct() {
 
       dispatch(addProduct(res.data));
 
+      toast.success("Producto creado correctamente",{
+        id: toastId
+      });
+
       setName("");
       setPrice("");
       setDescription("");
       setImages([]);
 
     }catch(error){
-
+   
       dispatch(setError(error.message));
+      toast.error(
+      error.response?.data.error || "Error al crear el producto",
+      { id: toastId }
+    );
 
     }finally{
 
       dispatch(setLoading(false));
-
+      setLocalLoading(false); 
     }
 
   };
@@ -245,12 +256,13 @@ function CreateProduct() {
         )}
 
         {/* guardar */}
-        <button
+       <button
           type="submit"
-          className="w-full bg-green-600 text-white py-3 rounded-lg font-semibold hover:bg-green-700"
+          disabled={loading}
+          className="w-full bg-green-600 text-white py-3 rounded-lg font-semibold hover:bg-green-700 disabled:opacity-50"
         >
-          Guardar producto
-        </button>
+          {loading ? "Guardando..." : "Guardar producto"}
+       </button>
 
       </form>
 
