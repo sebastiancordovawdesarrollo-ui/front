@@ -1,7 +1,9 @@
 import api from "./api";
 
-export const createProductRequest = async (productData) => {
-  const response = await api.post("/products", productData);
+export const createProductRequest = async (productData, onUploadProgress) => {
+  const response = await api.post("/products", productData,{
+  onUploadProgress
+  });
   return response.data;
 };
 

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useDispatch } from "react-redux";
-import { addProduct, setLoading, setError } from "../../redux/slices/productSlice";
+import { addProduct, setLoading, setError, setUploadProgress } from "../../redux/slices/productSlice";
 import { createProductRequest } from "../../services/productService";
 import toast from "react-hot-toast";
 function CreateProduct() {
@@ -13,6 +13,7 @@ function CreateProduct() {
   const [images,setImages] = useState([]);
 
   const [loading,setLocalLoading] = useState(false);
+  const [uploadProgress,setLocalUploadProgress] = useState(0);
 
   const handleImages = (e)=>{
 
@@ -77,9 +78,8 @@ function CreateProduct() {
     try{
 
       dispatch(setLoading(true));
-
+      dispatch(setUploadProgress(0));
       const formData = new FormData();
-
       formData.append("name",name);
       formData.append("price",price);
       formData.append("description",description);
@@ -92,7 +92,14 @@ function CreateProduct() {
 
       formData.append("mainImageIndex",mainIndex);
 
-      const res = await createProductRequest(formData);
+      const res = await createProductRequest(formData, (progressEvent) => {
+        const percent = Math.round(
+          (progressEvent.loaded * 100) / progressEvent.total
+        );
+        setLocalUploadProgress(percent);
+        dispatch(setUploadProgress(percent));
+        toast.loading(`Creando producto... ${percent}%`, { id: toastId });
+      });
 
       dispatch(addProduct(res.data));
 
@@ -117,6 +124,8 @@ function CreateProduct() {
 
       dispatch(setLoading(false));
       setLocalLoading(false); 
+      setLocalUploadProgress(0);
+      dispatch(setUploadProgress(0));
     }
 
   };
@@ -201,6 +210,16 @@ function CreateProduct() {
             disabled={images.length >= 6}
             className="w-full border rounded-lg p-2"
           />
+
+          {/* progress bar */}
+          {uploadProgress > 0 && uploadProgress < 100 && (
+            <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
+              <div
+                className="bg-green-500 h-2 rounded-full"
+                style={{ width: `${uploadProgress}%` }}
+              ></div>
+            </div>
+          )}
 
         </div>
 

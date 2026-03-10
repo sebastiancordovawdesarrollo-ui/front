@@ -3,7 +3,8 @@ import { createSlice } from "@reduxjs/toolkit";
 const initialState = {
   products: [],
   loading: false,
-  error: null
+  error: null,
+  uploadProgress: 0
 };
 
 const productSlice = createSlice({
@@ -45,6 +46,10 @@ const productSlice = createSlice({
 
     setError: (state, action) => {
       state.error = action.payload;
+    },
+
+    setUploadProgress: (state, action) => {
+      state.uploadProgress = action.payload;
     }
 
   }
@@ -56,7 +61,8 @@ export const {
   updateProduct,
   deleteProduct,
   setLoading,
-  setError
+  setError,
+  setUploadProgress
 } = productSlice.actions;
 
 export default productSlice.reducer;

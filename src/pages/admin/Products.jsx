@@ -2,8 +2,6 @@ import { useSelector } from "react-redux";
 
 function Products(){
 
-  const products = useSelector(state => state.products.products);
-
   return (
 
     <div>
