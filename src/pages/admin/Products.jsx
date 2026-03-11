@@ -65,15 +65,27 @@ function Products(){
   }, [dispatch]);
 
   const handleDelete = async (productId, productName) => {
-    if (confirm(`¿Estás seguro de que deseas eliminar "${productName}"?`)) {
-      try {
-        await removeProductRequest(productId);
-        toast.success("Producto eliminado correctamente");
-      } catch (error) {
-        toast.error("Error al eliminar el producto");
-      }
-    }
-  };
+
+  if (!confirm(`¿Estás seguro de que deseas eliminar "${productName}"?`)) return;
+
+  const toastId = toast.loading("Eliminando producto...");
+
+  try {
+
+    await removeProductRequest(productId);
+
+    toast.success("Producto eliminado correctamente", {
+      id: toastId
+    });
+
+  } catch (error) {
+
+    toast.error("Error al eliminar el producto", {
+      id: toastId
+    });
+
+  }
+};
 
   return (
 
