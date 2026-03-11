@@ -117,11 +117,12 @@ function EditProduct() {
 };
 
   const removeNewImage = (index) => {
-    const updatedImages = newImages.filter((_, i) => i !== index);
-    setNewImages(updatedImages);
+      const updatedImages = newImages.filter((_, i) => i !== index);
+      setNewImages(updatedImages);
   };
 
   const removeExistingImage = async (index) => {
+    if (confirm("¿Seguro de eliminar imagen?")) {
     const image = existingImages[index];
     const toastId = toast.loading("Eliminando imagen...");
 
@@ -140,6 +141,7 @@ function EditProduct() {
       toast.error("Error al eliminar la imagen", { id: toastId });
       console.error("Error:", error);
     }
+  }
   };
 
   const handleSubmit = async (e) => {
