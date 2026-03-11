@@ -13,12 +13,14 @@ function AuthSuccess() {
     const params = new URLSearchParams(window.location.search);
 
     const token = params.get("token");
+    const userId = params.get("userId");
+
 
     if (token) {
 
       dispatch(
         loginSuccess({
-          user: {},
+          userId,
           token
         })
       );

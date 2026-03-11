@@ -8,10 +8,10 @@ function PublicRoute({ children }) {
   );
 
   if (isAuthenticated) {
-    console.log("si")
+
     return <Navigate to="/admin" replace />;
   }
- console.log("no")
+
   return <Outlet />;
 }
 

@@ -2,52 +2,101 @@ import { useState } from "react";
 import { useDispatch } from "react-redux";
 import { addProduct, setLoading, setError, setUploadProgress } from "../../redux/slices/productSlice";
 import { createProductRequest } from "../../services/productService";
+import { socket } from "../../socket/socket";
+import { useEffect, useRef } from "react";
 import toast from "react-hot-toast";
-function CreateProduct() {
-
+import { validateImages } from "../../utils/fileValidation";function CreateProduct() {
+  
   const dispatch = useDispatch();
-
+  const toastIdRef = useRef(null);
   const [name,setName] = useState("");
   const [price,setPrice] = useState("");
   const [description,setDescription] = useState("");
   const [images,setImages] = useState([]);
 
   const [loading,setLocalLoading] = useState(false);
-  const [uploadProgress,setLocalUploadProgress] = useState(0);
 
-  const handleImages = (e)=>{
+  const handleImages = (e) => {
 
-    const files = Array.from(e.target.files);
+  const files = Array.from(e.target.files);
 
-    setImages((prevImages)=>{
+  const { validFiles, errors } = validateImages(files);
 
-      const availableSlots = 6 - prevImages.length;
+  // mostrar errores separados
+  errors.forEach((err) => {
 
-      if(availableSlots <= 0){
-        alert("Solo puedes subir máximo 6 imágenes");
-        return prevImages;
-      }
+    if (err.error === "type") {
+      toast.error(`${err.file.name} no es una imagen válida`);
+    }
 
-      const filesToAdd = files.slice(0,availableSlots);
+    if (err.error === "size") {
+      toast.error(`${err.file.name} supera los 20MB`);
+    }
 
-      const newImages = filesToAdd.map((file)=>({
-        file,
-        url: URL.createObjectURL(file),
-        isMain:false
-      }));
+  });
 
-      const merged = [...prevImages,...newImages];
+  setImages((prevImages) => {
 
-      if(!merged.some(img=>img.isMain) && merged.length > 0){
-        merged[0].isMain = true;
-      }
+    const availableSlots = 6 - prevImages.length;
 
-      return merged;
+    if (availableSlots <= 0) {
+      toast.error("Solo puedes subir máximo 6 imágenes");
+      return prevImages;
+    }
 
-    });
+    const filesToAdd = validFiles.slice(0, availableSlots);
 
-    e.target.value = null;
-  };
+    const newImages = filesToAdd.map((file) => ({
+      file,
+      url: URL.createObjectURL(file),
+      isMain: false
+    }));
+
+    const merged = [...prevImages, ...newImages];
+
+    if (!merged.some(img => img.isMain) && merged.length > 0) {
+      merged[0].isMain = true;
+    }
+
+    return merged;
+
+  });
+
+  e.target.value = null;
+};
+
+ useEffect(() => {
+  
+  socket.on("uploadProgress", (data) => {
+    console.log("ejecutando useEffect de CreateProduct 2");
+    const message = `Subiendo imágenes ${data.current}/${data.total}`;
+    
+    if (!toastIdRef.current) {
+      // crear toast una sola vez
+      toastIdRef.current = toast.loading(message);
+      console.log("pasando por aqui");
+    } else {
+      // actualizar toast existente
+      toast.loading(message, {
+        id: toastIdRef.current
+      });
+    }
+
+    // cuando termina
+    if (data.current === data.total) {
+      toast.success("Fotos subidas correctamente", {
+        id: toastIdRef.current
+      });
+      toastIdRef.current = null;
+    }
+
+  });
+
+      return () => {
+       socket.off("uploadProgress");
+    };
+
+  }, []);
 
   const setMainImage = (index)=>{
 
@@ -83,7 +132,9 @@ function CreateProduct() {
       formData.append("name",name);
       formData.append("price",price);
       formData.append("description",description);
-
+      formData.append("userId",localStorage.getItem("userId"));
+    
+      console.log("data",formData);
       images.forEach((img)=>{
         formData.append("images",img.file);
       });
@@ -92,13 +143,15 @@ function CreateProduct() {
 
       formData.append("mainImageIndex",mainIndex);
 
+      console.log("data",formData);
+
       const res = await createProductRequest(formData, (progressEvent) => {
         const percent = Math.round(
           (progressEvent.loaded * 100) / progressEvent.total
         );
-        setLocalUploadProgress(percent);
+  
         dispatch(setUploadProgress(percent));
-        toast.loading(`Creando producto... ${percent}%`, { id: toastId });
+        toast.loading(`Optimizando imágenes... ${percent}%`, { id: toastId });
       });
 
       dispatch(addProduct(res.data));
@@ -124,7 +177,6 @@ function CreateProduct() {
 
       dispatch(setLoading(false));
       setLocalLoading(false); 
-      setLocalUploadProgress(0);
       dispatch(setUploadProgress(0));
     }
 
@@ -211,16 +263,7 @@ function CreateProduct() {
             className="w-full border rounded-lg p-2"
           />
 
-          {/* progress bar */}
-          {uploadProgress > 0 && uploadProgress < 100 && (
-            <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
-              <div
-                className="bg-green-500 h-2 rounded-full"
-                style={{ width: `${uploadProgress}%` }}
-              ></div>
-            </div>
-          )}
-
+          
         </div>
 
         {/* preview */}
