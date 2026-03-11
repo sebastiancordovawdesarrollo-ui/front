@@ -22,8 +22,7 @@ function EditProduct() {
   const [initialLoading, setInitialLoading] = useState(true);
 
   // Cargar producto
-  useEffect(() => {
-    const fetchProduct = async () => {
+  const fetchProduct = async () => {
       try {
         const product = await getProductByIdRequest(id);
         setName(product.name);
@@ -33,9 +32,10 @@ function EditProduct() {
         setInitialLoading(false);
       } catch (error) {
         toast.error("Error al cargar el producto");
-        navigate("/admin/products");
       }
     };
+    
+  useEffect(() => {
     fetchProduct();
   }, [id, navigate]);
 
@@ -171,7 +171,7 @@ function EditProduct() {
 
       formData.append("mainImageIndex", mainImageIndex);
       formData.append("updatedExisting", mainExistingId)
-
+      console.log("pasa 1")
       const res = await updateProductRequest(id, formData, (progressEvent) => {
         const percent = Math.round(
           (progressEvent.loaded * 100) / progressEvent.total
@@ -179,15 +179,18 @@ function EditProduct() {
         toast.loading(`Optimizando imágenes... ${percent}%`, { id: toastId });
       });
 
+      console.log("pasa 2", res)
+
       dispatch(updateProduct(res));
 
       toast.success("Producto actualizado correctamente", {
         id: toastId
       });
-
+      fetchProduct();
       //navigate("/admin/products");
-      window.location.reload();
+      
     } catch (error) {
+      console.log("pasa 3")
       toast.error(
         error.response?.data.error || "Error al actualizar el producto",
         { id: toastId }

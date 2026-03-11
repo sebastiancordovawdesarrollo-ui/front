@@ -17,19 +17,11 @@ const productSlice = createSlice({
     },
 
     addProduct: (state, action) => {
-      state.products.push(action.payload);
+      
     },
 
     updateProduct: (state, action) => {
-      const updatedProduct = action.payload;
-
-      const index = state.products.findIndex(
-        product => product.id === updatedProduct.id
-      );
-
-      if (index !== -1) {
-        state.products[index] = updatedProduct;
-      }
+      
     },
 
     deleteProduct: (state, action) => {
