@@ -6,7 +6,14 @@ import { socket } from "../../socket/socket";
 import { useEffect, useRef } from "react";
 import toast from "react-hot-toast";
 import { validateImages } from "../../utils/fileValidation";
+
+import { templates } from "../../utils/productTemplates";
+import { generateDescription } from "../../utils/generateDescription";
+
 function CreateProduct() {
+
+const [selectedTemplate,setSelectedTemplate] = useState(templates[0]);
+
   
   const dispatch = useDispatch();
   const toastIdRef = useRef(null);
@@ -65,6 +72,19 @@ function CreateProduct() {
 
   e.target.value = null;
 };
+
+useEffect(()=>{
+
+  const data = {
+    nombre: name,
+    precio: price
+  };
+
+  const result = generateDescription(selectedTemplate.template,data);
+
+  setDescription(result);
+
+},[selectedTemplate, name, price]);
 
  useEffect(() => {
   
@@ -231,6 +251,37 @@ function CreateProduct() {
 
         </div>
 
+          {/* plantilla */}
+<div>
+
+<label className="block font-medium mb-1">
+Plantilla de descripción
+</label>
+
+<select
+className="w-full border rounded-lg p-2"
+value={selectedTemplate.id}
+onChange={(e)=>{
+
+  const template = templates.find(
+    t => t.id === Number(e.target.value)
+  );
+
+  setSelectedTemplate(template);
+
+}}
+>
+
+{templates.map((t)=>(
+<option key={t.id} value={t.id}>
+{t.name}
+</option>
+))}
+
+</select>
+
+</div>
+
         {/* descripcion */}
         <div>
 
@@ -240,7 +291,7 @@ function CreateProduct() {
 
           <textarea
             className="w-full border rounded-lg p-2"
-            rows="3"
+            rows="10"
             placeholder="Descripción"
             value={description}
             onChange={(e)=>setDescription(e.target.value)}
