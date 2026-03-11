@@ -12,6 +12,23 @@ export const getProductsRequest = async () => {
   return response.data;
 };
 
+export const getProductByIdRequest = async (id) => {
+  const response = await api.get(`/products/${id}`);
+  return response.data;
+};
+
+export const updateProductRequest = async (id, productData, onUploadProgress) => {
+  const response = await api.put(`/products/${id}`, productData, {
+    onUploadProgress
+  });
+  return response.data;
+};
+
+export const deleteProductImageRequest = async (productId, imageId) => {
+  const response = await api.delete(`/products/${productId}/images/${imageId}`);
+  return response.data;
+};
+
 export const removeProductRequest = async (id) => {
   const response = await api.delete(`/products/${id}`);
   return response.data;

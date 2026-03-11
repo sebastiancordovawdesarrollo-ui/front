@@ -4,6 +4,9 @@ import axios from "axios";
 
 const api = axios.create({
   baseURL: `${import.meta.env.VITE_URL_BACKEND}/api`,
+   headers: {
+    "ngrok-skip-browser-warning": "true"
+  }
 });
 
 // interceptor para enviar el token

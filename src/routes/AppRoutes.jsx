@@ -9,6 +9,7 @@ import Cart from "../pages/shop/Cart";
 import Dashboard from "../pages/admin/Dashboard";
 import Products from "../pages/admin/Products";
 import CreateProduct from "../pages/admin/CreateProduct";
+import EditProduct from "../pages/admin/EditProduct";
 
 import AdminLayout from "../layouts/AdminLayout";
 import ShopLayout from "../layouts/ShopLayout";
@@ -52,6 +53,7 @@ function AppRoutes(){
           <Route index element={<Dashboard/>}/>
           <Route path="products" element={<Products/>}/>
           <Route path="products/new" element={<CreateProduct/>}/>
+          <Route path="products/:id/edit" element={<EditProduct/>}/>
         </Route>
 
       </Routes>
