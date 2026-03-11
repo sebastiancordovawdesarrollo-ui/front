@@ -5,7 +5,8 @@ import { createProductRequest } from "../../services/productService";
 import { socket } from "../../socket/socket";
 import { useEffect, useRef } from "react";
 import toast from "react-hot-toast";
-import { validateImages } from "../../utils/fileValidation";function CreateProduct() {
+import { validateImages } from "../../utils/fileValidation";
+function CreateProduct() {
   
   const dispatch = useDispatch();
   const toastIdRef = useRef(null);
