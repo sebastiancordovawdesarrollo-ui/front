@@ -7,6 +7,9 @@ import { useEffect, useRef } from "react";
 import toast from "react-hot-toast";
 import { validateImages } from "../../utils/fileValidation";
 
+import { Copy, Check } from "lucide-react";  
+
+
 import { templates } from "../../utils/productTemplates";
 import { generateDescription } from "../../utils/generateDescription";
 
@@ -20,6 +23,7 @@ const [selectedTemplate,setSelectedTemplate] = useState(templates[0]);
   const [price,setPrice] = useState("");
   const [description,setDescription] = useState("");
   const [images,setImages] = useState([]);
+  const [copied, setCopied] = useState(false);
 
   const previewMessage = generateDescription(selectedTemplate.template, {
   nombre: name,
@@ -204,7 +208,33 @@ useEffect(()=>{
       dispatch(setUploadProgress(0));
     }
 
+    
+};
+
+
+const copyToClipboard = (text) => {
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text);
+    } else {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.left = "-9999px";
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      textarea.remove();
+    }
+
+    setCopied(true);
+
+    setTimeout(() => {
+      setCopied(false);
+    }, 2000); // vuelve al icono original en 2 segundos
   };
+
+
+
 
   return(
 
@@ -303,12 +333,22 @@ onChange={(e)=>{
 </select>
 
 </div>
+
 {selectedTemplate?.id > 0 && (
-  <div className="bg-gray-100 p-4 rounded-lg mt-3 border">
-  
+  <div className="bg-gray-100 p-4 rounded-lg mt-3 border relative">
+
     <p className="text-sm font-semibold mb-2">
       Vista previa del mensaje
     </p>
+
+    <button
+      onClick={() => copyToClipboard(previewMessage)}
+      className="absolute top-3 right-3 p-2 hover:bg-gray-200 rounded-md transition"
+      title="Copiar mensaje"
+      type="button"
+    >
+      {copied ? <Check size={16} /> : <Copy size={16} />}
+    </button>
 
     <pre className="whitespace-pre-wrap text-sm">
       {previewMessage}

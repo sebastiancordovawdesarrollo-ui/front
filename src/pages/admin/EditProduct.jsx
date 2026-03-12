@@ -7,6 +7,8 @@ import { socket } from "../../socket/socket";
 import toast from "react-hot-toast";
 import { validateImages } from "../../utils/fileValidation";
 
+import { Copy, Check } from "lucide-react";  
+
 import { templates } from "../../utils/productTemplates";
 import { generateDescription } from "../../utils/generateDescription";
 
@@ -30,6 +32,7 @@ function EditProduct() {
     precio: price,
     descripcion: description
   });
+    const [copied, setCopied] = useState(false);
 
   // Cargar producto
   const fetchProduct = async () => {
@@ -236,6 +239,27 @@ function EditProduct() {
     );
   }
 
+  const copyToClipboard = (text) => {
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text);
+    } else {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.left = "-9999px";
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      textarea.remove();
+    }
+
+    setCopied(true);
+
+    setTimeout(() => {
+      setCopied(false);
+    }, 2000); // vuelve al icono original en 2 segundos
+  };
+
   const totalImages = existingImages.length + newImages.length;
 
   return (
@@ -313,12 +337,22 @@ onChange={(e)=>{
 </select>
 
 </div>
+
 {selectedTemplate?.id > 0 && (
-  <div className="bg-gray-100 p-4 rounded-lg mt-3 border">
-  
+  <div className="bg-gray-100 p-4 rounded-lg mt-3 border relative">
+
     <p className="text-sm font-semibold mb-2">
       Vista previa del mensaje
     </p>
+
+    <button
+      onClick={() => copyToClipboard(previewMessage)}
+      className="absolute top-3 right-3 p-2 hover:bg-gray-200 rounded-md transition"
+      title="Copiar mensaje"
+      type="button"
+    >
+      {copied ? <Check size={16} /> : <Copy size={16} />}
+    </button>
 
     <pre className="whitespace-pre-wrap text-sm">
       {previewMessage}
@@ -326,6 +360,7 @@ onChange={(e)=>{
 
   </div>
 )}
+
 
         {/* imágenes existentes */}
         {existingImages.length > 0 && (
