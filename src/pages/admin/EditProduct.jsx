@@ -7,6 +7,10 @@ import { socket } from "../../socket/socket";
 import toast from "react-hot-toast";
 import { validateImages } from "../../utils/fileValidation";
 
+import { templates } from "../../utils/productTemplates";
+import { generateDescription } from "../../utils/generateDescription";
+
+
 function EditProduct() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -20,6 +24,12 @@ function EditProduct() {
   const [existingImages, setExistingImages] = useState([]);
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
+  const [selectedTemplate,setSelectedTemplate] = useState(templates[0]);
+  const previewMessage = generateDescription(selectedTemplate.template, {
+    nombre: name,
+    precio: price,
+    descripcion: description
+  });
 
   // Cargar producto
   const fetchProduct = async () => {
@@ -30,6 +40,9 @@ function EditProduct() {
         setDescription(product.description || "");
         setExistingImages(product.images || []);
         setInitialLoading(false);
+        setSelectedTemplate(templates[product.templateId] || templates[0]);
+
+        setNewImages([]);
       } catch (error) {
         toast.error("Error al cargar el producto");
       }
@@ -38,6 +51,19 @@ function EditProduct() {
   useEffect(() => {
     fetchProduct();
   }, [id, navigate]);
+
+  useEffect(()=>{
+  
+    const data = {
+      nombre: name,
+      precio: price,
+      descripcion: description
+    };
+  
+    const result = generateDescription(selectedTemplate.template,data);
+  
+  },[selectedTemplate]);
+  
 
   // Socket para progreso de subida
   useEffect(() => {
@@ -159,6 +185,7 @@ function EditProduct() {
       newImages.forEach((img) => {
         formData.append("images", img.file);
       });
+      formData.append("templateId",selectedTemplate.id);
 
       // Determinar índice de imagen principal
       let mainImageIndex = -1;
@@ -255,6 +282,50 @@ function EditProduct() {
             onChange={(e) => setDescription(e.target.value)}
           />
         </div>
+
+         {/* plantilla */}
+<div>
+
+<label className="block font-medium mb-1">
+Plantilla de descripción
+</label>
+
+<select
+className="w-full border rounded-lg p-2"
+value={selectedTemplate.id}
+onChange={(e)=>{
+
+  const template = templates.find(
+    t => t.id === Number(e.target.value)
+  );
+
+  setSelectedTemplate(template);
+
+}}
+>
+
+{templates.map((t)=>(
+<option key={t.id} value={t.id}>
+{t.name}
+</option>
+))}
+
+</select>
+
+</div>
+{selectedTemplate?.id > 0 && (
+  <div className="bg-gray-100 p-4 rounded-lg mt-3 border">
+  
+    <p className="text-sm font-semibold mb-2">
+      Vista previa del mensaje
+    </p>
+
+    <pre className="whitespace-pre-wrap text-sm">
+      {previewMessage}
+    </pre>
+
+  </div>
+)}
 
         {/* imágenes existentes */}
         {existingImages.length > 0 && (

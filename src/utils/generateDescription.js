@@ -1,16 +1,19 @@
-import { getArticulo } from "./grammar"
+export const generateDescription = (template, data) => {
 
-export function generateDescription(template, data){
+  if (!template) return "";
 
-  const articulo = getArticulo(data.nombre)
+  let result = template;
 
-  let text = template
+  Object.keys(data).forEach((key) => {
 
-  Object.keys(data).forEach(key=>{
-    text = text.replaceAll(`{${key}}`, data[key])
-  })
+    const value = data[key] ?? "";
 
-  text = text.replaceAll("{articulo}", articulo)
+    const regex = new RegExp(`{${key}}`, "g");
 
-  return text
-}
+    result = result.replace(regex, value);
+
+  });
+
+  return result;
+
+};

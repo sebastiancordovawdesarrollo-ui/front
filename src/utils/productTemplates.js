@@ -1,7 +1,16 @@
 export const templates = [
+  {
+  id: 0,
+  name: "Sin plantilla",
+
+  template: `{descripcion}`,
+
+  fields: ["descripcion"],
+},
+
 {
   id: 1,
-  name: "Producto simple",
+  name: "Simple",
 
   template: `✨ *{nombre}*
 
@@ -12,26 +21,86 @@ export const templates = [
 
 📦 Disponible ahora
 
-¿Te gustaría pedir *{articulo} {nombre}*? 😊`,
+¿Quieres comprar *{nombre}*? Escríbenos por WhatsApp 📲`,
 
   fields: ["nombre", "descripcion", "precio"],
 },
 
 {
   id: 2,
-  name: "Producto con características",
+  name: "Gracioso",
 
-  template: `🔥 *{nombre}*
+  template: `😎 *{nombre}*
 
-📌 Características:
-{caracteristicas}
+👀 Mira esto:
+{descripcion}
+
+💰 Solo cuesta: ${"{precio}"}
+
+⚡ Advertencia: puede que te encante demasiado
+
+¿Quieres comprar *{nombre}*? Escríbenos por WhatsApp 📲`,
+
+  fields: ["nombre", "descripcion", "precio"],
+},
+
+{
+  id: 3,
+  name: "Profesional",
+
+  template: `📦 *{nombre}*
+
+📋 Detalles del producto:
+{descripcion}
 
 💰 Precio: ${"{precio}"}
 
-🛒 ¡Disponible!
+✔ Producto disponible
+✔ Compra segura
 
-¿Quieres comprar *{articulo} {nombre}*? Escríbenos por WhatsApp 📲`,
+¿Quieres comprar *{nombre}*? Escríbenos por WhatsApp 📲`,
 
-  fields: ["nombre", "caracteristicas", "precio"],
+  fields: ["nombre", "descripcion", "precio"],
+},
+
+{
+  id: 4,
+  name: "Oferta",
+
+  template: `🔥 *OFERTA* 🔥
+
+🛍 Producto: *{nombre}*
+
+📌 Descripción:
+{descripcion}
+
+💰 Precio especial: ${"{precio}"}
+
+⏳ Promoción por tiempo limitado
+
+¿Quieres comprar *{nombre}*? Escríbenos por WhatsApp 📲`,
+
+  fields: ["nombre", "descripcion", "precio"],
+},
+
+{
+  id: 5,
+  name: "Premium",
+
+  template: `🌟 *{nombre}*
+
+💎 Producto destacado
+
+📌 Descripción:
+{descripcion}
+
+💰 Precio: ${"{precio}"}
+
+✨ Calidad que marca la diferencia
+
+¿Quieres comprar *{nombre}*? Escríbenos por WhatsApp 📲`,
+
+  fields: ["nombre", "descripcion", "precio"],
 }
-]
+
+];

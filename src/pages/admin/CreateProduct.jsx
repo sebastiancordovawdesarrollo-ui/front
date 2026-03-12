@@ -14,13 +14,18 @@ function CreateProduct() {
 
 const [selectedTemplate,setSelectedTemplate] = useState(templates[0]);
 
-  
   const dispatch = useDispatch();
   const toastIdRef = useRef(null);
   const [name,setName] = useState("");
   const [price,setPrice] = useState("");
   const [description,setDescription] = useState("");
   const [images,setImages] = useState([]);
+
+  const previewMessage = generateDescription(selectedTemplate.template, {
+  nombre: name,
+  precio: price,
+  descripcion: description
+});
 
   const [loading,setLocalLoading] = useState(false);
 
@@ -77,14 +82,13 @@ useEffect(()=>{
 
   const data = {
     nombre: name,
-    precio: price
+    precio: price,
+    descripcion: description
   };
 
   const result = generateDescription(selectedTemplate.template,data);
 
-  setDescription(result);
-
-},[selectedTemplate, name, price]);
+},[selectedTemplate]);
 
  useEffect(() => {
   
@@ -153,8 +157,8 @@ useEffect(()=>{
       formData.append("name",name);
       formData.append("price",price);
       formData.append("description",description);
-      formData.append("userId",localStorage.getItem("userId"));
-    
+      formData.append("templateId",selectedTemplate.id);
+
       console.log("data",formData);
       images.forEach((img)=>{
         formData.append("images",img.file);
@@ -163,8 +167,6 @@ useEffect(()=>{
       const mainIndex = images.findIndex(img=>img.isMain);
 
       formData.append("mainImageIndex",mainIndex);
-
-      console.log("data",formData);
 
       const res = await createProductRequest(formData, (progressEvent) => {
         const percent = Math.round(
@@ -185,6 +187,7 @@ useEffect(()=>{
       setPrice("");
       setDescription("");
       setImages([]);
+      setSelectedTemplate(templates[0]);
 
     }catch(error){
    
@@ -251,7 +254,26 @@ useEffect(()=>{
 
         </div>
 
-          {/* plantilla */}
+
+
+        {/* descripcion */}
+        <div>
+
+          <label className="block font-medium mb-1">
+            Descripción
+          </label>
+
+          <textarea
+            className="w-full border rounded-lg p-2"
+            rows="3"
+            placeholder="Descripción"
+            value={description}
+            onChange={(e)=>setDescription(e.target.value)}
+          />
+
+        </div>
+
+                  {/* plantilla */}
 <div>
 
 <label className="block font-medium mb-1">
@@ -281,23 +303,19 @@ onChange={(e)=>{
 </select>
 
 </div>
+{selectedTemplate?.id > 0 && (
+  <div className="bg-gray-100 p-4 rounded-lg mt-3 border">
+  
+    <p className="text-sm font-semibold mb-2">
+      Vista previa del mensaje
+    </p>
 
-        {/* descripcion */}
-        <div>
+    <pre className="whitespace-pre-wrap text-sm">
+      {previewMessage}
+    </pre>
 
-          <label className="block font-medium mb-1">
-            Descripción
-          </label>
-
-          <textarea
-            className="w-full border rounded-lg p-2"
-            rows="10"
-            placeholder="Descripción"
-            value={description}
-            onChange={(e)=>setDescription(e.target.value)}
-          />
-
-        </div>
+  </div>
+)}
 
         {/* subir imagenes */}
         <div>
