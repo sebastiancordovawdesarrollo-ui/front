@@ -1,1 +1,17 @@
 @import "tailwindcss";
+
+.corrousel-container {
+  overflow-x: auto;   /* permite scroll horizontal */
+  overflow-y: hidden;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+
+.carrousel {
+  display: flex;      /* reemplaza float */
+  gap: 10px;
+}
+
+.carrousel .item {
+  flex: 0 0 100px;    /* ancho fijo de cada item */
+}

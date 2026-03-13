@@ -1,22 +1,22 @@
 import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { useDispatch } from "react-redux";
-import { updateProduct } from "../../redux/slices/productSlice";
-import { getProductByIdRequest, updateProductRequest, deleteProductImageRequest } from "../../services/productService";
+import {
+  getProductByIdRequest,
+  updateProductRequest,
+  deleteProductImageRequest,
+} from "../../services/productService";
 import { socket } from "../../socket/socket";
 import toast from "react-hot-toast";
 import { validateImages } from "../../utils/fileValidation";
 
-import { Copy, Check } from "lucide-react";  
+import { Copy, Check } from "lucide-react";
 
 import { templates } from "../../utils/productTemplates";
 import { generateDescription } from "../../utils/generateDescription";
 
-
 function EditProduct() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const dispatch = useDispatch();
   const toastIdRef = useRef(null);
 
   const [name, setName] = useState("");
@@ -26,47 +26,44 @@ function EditProduct() {
   const [existingImages, setExistingImages] = useState([]);
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
-  const [selectedTemplate,setSelectedTemplate] = useState(templates[0]);
+  const [selectedTemplate, setSelectedTemplate] = useState(templates[0]);
   const previewMessage = generateDescription(selectedTemplate.template, {
     nombre: name,
     precio: price,
-    descripcion: description
+    descripcion: description,
   });
-    const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   // Cargar producto
   const fetchProduct = async () => {
-      try {
-        const product = await getProductByIdRequest(id);
-        setName(product.name);
-        setPrice(product.price);
-        setDescription(product.description || "");
-        setExistingImages(product.images || []);
-        setInitialLoading(false);
-        setSelectedTemplate(templates[product.templateId] || templates[0]);
+    try {
+      const product = await getProductByIdRequest(id);
+      setName(product.name);
+      setPrice(product.price);
+      setDescription(product.description || "");
+      setExistingImages(product.images || []);
+      setInitialLoading(false);
+      setSelectedTemplate(templates[product.templateId] || templates[0]);
 
-        setNewImages([]);
-      } catch (error) {
-        toast.error("Error al cargar el producto");
-      }
-    };
-    
+      setNewImages([]);
+    } catch (error) {
+      toast.error("Error al cargar el producto");
+    }
+  };
+
   useEffect(() => {
     fetchProduct();
   }, [id, navigate]);
 
-  useEffect(()=>{
-  
+  useEffect(() => {
     const data = {
       nombre: name,
       precio: price,
-      descripcion: description
+      descripcion: description,
     };
-  
-    const result = generateDescription(selectedTemplate.template,data);
-  
-  },[selectedTemplate]);
-  
+
+    const result = generateDescription(selectedTemplate.template, data);
+  }, [selectedTemplate]);
 
   // Socket para progreso de subida
   useEffect(() => {
@@ -77,13 +74,13 @@ function EditProduct() {
         toastIdRef.current = toast.loading(message);
       } else {
         toast.loading(message, {
-          id: toastIdRef.current
+          id: toastIdRef.current,
         });
       }
 
       if (data.current === data.total) {
         toast.success("Fotos subidas correctamente", {
-          id: toastIdRef.current
+          id: toastIdRef.current,
         });
         toastIdRef.current = null;
       }
@@ -112,7 +109,9 @@ function EditProduct() {
       const availableSlots = 6 - currentTotal;
 
       if (availableSlots <= 0) {
-        toast.error("Ya tienes el máximo de 6 imágenes. Elimina algunas antes de agregar nuevas.");
+        toast.error(
+          "Ya tienes el máximo de 6 imágenes. Elimina algunas antes de agregar nuevas.",
+        );
         return prevImages;
       }
 
@@ -120,7 +119,7 @@ function EditProduct() {
       const newImagesData = filesToAdd.map((file) => ({
         file,
         url: URL.createObjectURL(file),
-        isMain: false
+        isMain: false,
       }));
 
       return [...prevImages, ...newImagesData];
@@ -130,47 +129,46 @@ function EditProduct() {
   };
 
   const setMainImage = (index, isExisting = false) => {
+    const updatedExisting = existingImages.map((img, i) => ({
+      ...img,
+      isMain: isExisting && i === index,
+    }));
 
-  const updatedExisting = existingImages.map((img, i) => ({
-    ...img,
-    isMain: isExisting && i === index
-  }));
+    const updatedNew = newImages.map((img, i) => ({
+      ...img,
+      isMain: !isExisting && i === index,
+    }));
 
-  const updatedNew = newImages.map((img, i) => ({
-    ...img,
-    isMain: !isExisting && i === index
-  }));
-
-  setExistingImages(updatedExisting);
-  setNewImages(updatedNew);
-};
+    setExistingImages(updatedExisting);
+    setNewImages(updatedNew);
+  };
 
   const removeNewImage = (index) => {
-      const updatedImages = newImages.filter((_, i) => i !== index);
-      setNewImages(updatedImages);
+    const updatedImages = newImages.filter((_, i) => i !== index);
+    setNewImages(updatedImages);
   };
 
   const removeExistingImage = async (index) => {
     if (confirm("¿Seguro de eliminar imagen?")) {
-    const image = existingImages[index];
-    const toastId = toast.loading("Eliminando imagen...");
+      const image = existingImages[index];
+      const toastId = toast.loading("Eliminando imagen...");
 
-    try {
-      await deleteProductImageRequest(id, image.id);
-      const updatedImages = existingImages.filter((_, i) => i !== index);
-      
-      // Si la imagen eliminada era principal, marcar la primera como principal
-      if (image.isMain && updatedImages.length > 0) {
-        updatedImages[0].isMain = true;
+      try {
+        await deleteProductImageRequest(id, image.id);
+        const updatedImages = existingImages.filter((_, i) => i !== index);
+
+        // Si la imagen eliminada era principal, marcar la primera como principal
+        if (image.isMain && updatedImages.length > 0) {
+          updatedImages[0].isMain = true;
+        }
+
+        setExistingImages(updatedImages);
+        toast.success("Imagen eliminada", { id: toastId });
+      } catch (error) {
+        toast.error("Error al eliminar la imagen", { id: toastId });
+        console.error("Error:", error);
       }
-
-      setExistingImages(updatedImages);
-      toast.success("Imagen eliminada", { id: toastId });
-    } catch (error) {
-      toast.error("Error al eliminar la imagen", { id: toastId });
-      console.error("Error:", error);
     }
-  }
   };
 
   const handleSubmit = async (e) => {
@@ -188,42 +186,41 @@ function EditProduct() {
       newImages.forEach((img) => {
         formData.append("images", img.file);
       });
-      formData.append("templateId",selectedTemplate.id);
+      formData.append("templateId", selectedTemplate.id);
 
       // Determinar índice de imagen principal
       let mainImageIndex = -1;
-      const mainExistingId = existingImages.find(img => img.isMain)?.id;
-      const mainNew = newImages.findIndex(img => img.isMain);
+      const mainExistingId = existingImages.find((img) => img.isMain)?.id;
+      const mainNew = newImages.findIndex((img) => img.isMain);
 
       if (mainNew !== -1) {
         mainImageIndex = mainNew;
       }
 
       formData.append("mainImageIndex", mainImageIndex);
-      formData.append("updatedExisting", mainExistingId)
-      console.log("pasa 1")
+      formData.append("updatedExisting", mainExistingId);
+      console.log("pasa 1");
       const res = await updateProductRequest(id, formData, (progressEvent) => {
         const percent = Math.round(
-          (progressEvent.loaded * 100) / progressEvent.total
+          (progressEvent.loaded * 100) / progressEvent.total,
         );
         toast.loading(`Optimizando imágenes... ${percent}%`, { id: toastId });
       });
 
-      console.log("pasa 2", res)
+      console.log("pasa 2", res);
 
-      dispatch(updateProduct(res));
+    
 
       toast.success("Producto actualizado correctamente", {
-        id: toastId
+        id: toastId,
       });
       fetchProduct();
       //navigate("/admin/products");
-      
     } catch (error) {
-      console.log("pasa 3")
+      console.log("pasa 3");
       toast.error(
         error.response?.data.error || "Error al actualizar el producto",
-        { id: toastId }
+        { id: toastId },
       );
       console.error("Error:", error);
     } finally {
@@ -307,60 +304,49 @@ function EditProduct() {
           />
         </div>
 
-         {/* plantilla */}
-<div>
+        {/* plantilla */}
+        <div>
+          <label className="block font-medium mb-1">
+            Plantilla de descripción
+          </label>
 
-<label className="block font-medium mb-1">
-Plantilla de descripción
-</label>
+          <select
+            className="w-full border rounded-lg p-2"
+            value={selectedTemplate.id}
+            onChange={(e) => {
+              const template = templates.find(
+                (t) => t.id === Number(e.target.value),
+              );
 
-<select
-className="w-full border rounded-lg p-2"
-value={selectedTemplate.id}
-onChange={(e)=>{
+              setSelectedTemplate(template);
+            }}
+          >
+            {templates.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </div>
 
-  const template = templates.find(
-    t => t.id === Number(e.target.value)
-  );
+        {selectedTemplate?.id > 0 && (
+          <div className="bg-gray-100 p-4 rounded-lg mt-3 border relative">
+            <p className="text-sm font-semibold mb-2">
+              Vista previa del mensaje
+            </p>
 
-  setSelectedTemplate(template);
+            <button
+              onClick={() => copyToClipboard(previewMessage)}
+              className="absolute top-3 right-3 p-2 hover:bg-gray-200 rounded-md transition"
+              title="Copiar mensaje"
+              type="button"
+            >
+              {copied ? <Check size={16} /> : <Copy size={16} />}
+            </button>
 
-}}
->
-
-{templates.map((t)=>(
-<option key={t.id} value={t.id}>
-{t.name}
-</option>
-))}
-
-</select>
-
-</div>
-
-{selectedTemplate?.id > 0 && (
-  <div className="bg-gray-100 p-4 rounded-lg mt-3 border relative">
-
-    <p className="text-sm font-semibold mb-2">
-      Vista previa del mensaje
-    </p>
-
-    <button
-      onClick={() => copyToClipboard(previewMessage)}
-      className="absolute top-3 right-3 p-2 hover:bg-gray-200 rounded-md transition"
-      title="Copiar mensaje"
-      type="button"
-    >
-      {copied ? <Check size={16} /> : <Copy size={16} />}
-    </button>
-
-    <pre className="whitespace-pre-wrap text-sm">
-      {previewMessage}
-    </pre>
-
-  </div>
-)}
-
+            <pre className="whitespace-pre-wrap text-sm">{previewMessage}</pre>
+          </div>
+        )}
 
         {/* imágenes existentes */}
         {existingImages.length > 0 && (

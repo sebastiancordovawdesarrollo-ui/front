@@ -17,26 +17,20 @@ import ShopLayout from "../layouts/ShopLayout";
 import ProtectedRoute from "../components/auth/ProtectedRoute";
 import PublicRoute from "../components/auth/PublicRoute";
 
-function AppRoutes(){
-
-  return(
-
+function AppRoutes() {
+  return (
     <BrowserRouter>
-
       <Routes>
-
-       <Route element={<PublicRoute/>}>
-        <Route path="/auth/login" element={<Login/>} />
-        <Route path="/auth/success" element={<Success/>} />
-      </Route>
+        <Route element={<PublicRoute />}>
+          <Route path="/auth/login" element={<Login />} />
+          <Route path="/auth/success" element={<Success />} />
+        </Route>
 
         {/* TIENDA */}
 
-        <Route element={<ShopLayout/>}>
-
-          <Route path="/" element={<Home/>}/>
-          <Route path="/cart" element={<Cart/>}/>
-
+        <Route element={<ShopLayout />}>
+          <Route path="/" element={<Home />} />
+          <Route path="/cart" element={<Cart />} />
         </Route>
 
         {/* ADMIN PROTEGIDO */}
@@ -45,23 +39,18 @@ function AppRoutes(){
           path="/admin"
           element={
             <ProtectedRoute>
-              <AdminLayout/>
+              <AdminLayout />
             </ProtectedRoute>
           }
         >
-
-          <Route index element={<Dashboard/>}/>
-          <Route path="products" element={<Products/>}/>
-          <Route path="products/new" element={<CreateProduct/>}/>
-          <Route path="products/:id/edit" element={<EditProduct/>}/>
+          <Route index element={<Dashboard />} />
+          <Route path="products" element={<Products />} />
+          <Route path="products/new" element={<CreateProduct />} />
+          <Route path="products/:id/edit" element={<EditProduct />} />
         </Route>
-
       </Routes>
-
     </BrowserRouter>
-
-  )
-
+  );
 }
 
 export default AppRoutes;

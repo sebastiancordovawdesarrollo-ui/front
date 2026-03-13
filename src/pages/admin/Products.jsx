@@ -1,5 +1,4 @@
 import { useDispatch } from "react-redux";
-import { addProduct, updateProduct, deleteProduct } from "../../redux/slices/productSlice";
 import { socket } from "../../socket/socket";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -8,7 +7,6 @@ import toast from "react-hot-toast";
 
 function Products(){
 
-  const dispatch = useDispatch();
   const navigate = useNavigate();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -40,29 +38,15 @@ function Products(){
   }, []);
 
   useEffect(() => {
-    socket.on("productCreated", (newProduct) => {
-      setProducts(prev => [newProduct, ...prev]);
-      dispatch(addProduct(newProduct));
-    });
-
-    socket.on("productUpdated", (updatedProduct) => {
-      setProducts(prev => 
-        prev.map(p => p.id === updatedProduct.id ? updatedProduct : p)
-      );
-      dispatch(updateProduct(updatedProduct));
-    });
 
     socket.on("productDeleted", (deletedProduct) => {
       setProducts(prev => prev.filter(p => p.id !== deletedProduct.id));
-      dispatch(deleteProduct(deletedProduct.id));
     });
 
     return () => {
-      socket.off("productCreated");
-      socket.off("productUpdated");
       socket.off("productDeleted");
     };
-  }, [dispatch]);
+  }, []);
 
   const handleDelete = async (productId, productName) => {
 

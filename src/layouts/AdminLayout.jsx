@@ -18,7 +18,7 @@ function AdminLayout() {
   }
 
   return (
-    <div className="flex h-screen bg-gray-100">
+    <div className="flex h-screen bg-white">
 
       {/* OVERLAY MOVIL */}
       {open && (
@@ -118,7 +118,7 @@ function AdminLayout() {
         </header>
 
         {/* MAIN */}
-        <main className="flex-1 p-6 overflow-y-auto">
+        <main className="flex-1 overflow-y-auto">
           <Outlet />
         </main>
 
