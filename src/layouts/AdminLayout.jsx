@@ -23,7 +23,7 @@ function AdminLayout() {
       {/* OVERLAY MOVIL */}
       {open && (
         <div
-          className="fixed inset-0 bg-gray-900/10 backdrop-blur-sm md:hidden z-30"
+          className="fixed inset-0 bg-black/40 z-40 md:hidden"
           onClick={closeMenu}
         ></div>
       )}

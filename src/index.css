@@ -15,3 +15,12 @@
 .carrousel .item {
   flex: 0 0 100px;    /* ancho fijo de cada item */
 }
+
+@keyframes slideUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
