@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useParams } from "react-router-dom";
 import { Copy, Check, ImagePlus, X } from "lucide-react";
 import toast from "react-hot-toast";
+import { useForm } from "react-hook-form";
 
 import {
   getProductByIdRequest,
@@ -18,22 +19,37 @@ import { generateDescription } from "../../utils/generateDescription";
 function EditProduct() {
   const { id } = useParams();
 
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    watch,
+    setError,
+    clearErrors,
+    formState: { errors },
+  } = useForm();
+
   const toastIdRef = useRef(null);
   const carouselRef = useRef(null);
 
-  const [name, setName] = useState("");
-  const [price, setPrice] = useState("");
-  const [description, setDescription] = useState("");
+  const name = watch("name");
+  const price = watch("price");
+  const description = watch("description");
+  const templateId = watch("templateId");
 
   const [existingImages, setExistingImages] = useState([]);
   const [newImages, setNewImages] = useState([]);
-
-  const [selectedTemplate, setSelectedTemplate] = useState(templates[0]);
 
   const [copied, setCopied] = useState(false);
   const [width, setWidth] = useState(false);
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
+
+  const [isMobile, setIsMobile] = useState(
+    window.matchMedia("(max-width: 768px)").matches,
+  );
+  const selectedTemplate =
+    templates.find((t) => t.id === Number(templateId)) || templates[0];
 
   const previewMessage = generateDescription(selectedTemplate.template, {
     nombre: name,
@@ -74,12 +90,12 @@ function EditProduct() {
     try {
       const product = await getProductByIdRequest(id);
 
-      setName(product.name);
-      setPrice(product.price);
-      setDescription(product.description || "");
-      setExistingImages(product.images || []);
-      setSelectedTemplate(templates[product.templateId] || templates[0]);
+      setValue("name", product.name);
+      setValue("price", product.price);
+      setValue("description", product.description || "");
+      setValue("templateId", product.templateId);
 
+      setExistingImages(product.images || []);
       setNewImages([]);
 
       setInitialLoading(false);
@@ -90,53 +106,15 @@ function EditProduct() {
   };
 
   const updateWidth = () => {
+    if (!isMobile) {
+      return;
+    }
     const parent = document.querySelector("#root");
     if (parent) {
       const w = parent.offsetWidth;
       setWidth(w);
     }
   };
-
-  useEffect(() => {
-    const handleResize = () => {
-      updateWidth();
-    };
-    updateWidth();
-    window.addEventListener("resize", handleResize);
-    window.addEventListener("orientationchange", handleResize);
-    return () => {
-      window.removeEventListener("resize", handleResize);
-      window.removeEventListener("orientationchange", handleResize);
-    };
-  }, []);
-
-  useEffect(() => {
-    fetchProduct();
-  }, [id]);
-
-  useEffect(() => {
-    socket.on("uploadProgress", (data) => {
-      const message = `Subiendo imágenes ${data.current}/${data.total}`;
-      showLoading(message);
-    });
-
-    return () => socket.off("uploadProgress");
-  }, []);
-
-  useEffect(() => {
-    // si no hay existentes y hay nuevas
-    if (existingImages.length === 0 && newImages.length > 0) {
-      // si ninguna nueva es principal
-      if (!newImages.some((img) => img.isMain)) {
-        const updated = newImages.map((img, i) => ({
-          ...img,
-          isMain: i === 0,
-        }));
-
-        setNewImages(updated);
-      }
-    }
-  }, [existingImages, newImages]);
 
   const totalImages = existingImages.length + newImages.length;
 
@@ -171,7 +149,6 @@ function EditProduct() {
         isMain: false,
       }));
 
-      // si no hay imágenes existentes ni nuevas, la primera pasa a ser principal
       if (
         existingImages.length === 0 &&
         prev.length === 0 &&
@@ -180,8 +157,11 @@ function EditProduct() {
         mapped[0].isMain = true;
       }
 
+      clearErrors("images");
+
       return [...prev, ...mapped];
     });
+
     scrollToEnd();
     e.target.value = null;
   };
@@ -202,11 +182,22 @@ function EditProduct() {
   };
 
   const removeNewImage = (index) => {
+    const total = existingImages.length + newImages.length;
+
+    if (total <= 1) {
+      toast.error("Debe quedar al menos una imagen");
+      return;
+    }
     const updated = newImages.filter((_, i) => i !== index);
     setNewImages(updated);
   };
 
   const removeExistingImage = async (index) => {
+    const total = existingImages.length + newImages.length;
+    if (total <= 1) {
+      toast.error("Debe quedar al menos una imagen");
+      return;
+    }
     if (!confirm("¿Seguro de eliminar imagen?")) return;
 
     const image = existingImages[index];
@@ -221,6 +212,16 @@ function EditProduct() {
         updated[0].isMain = true;
       }
 
+      // si era principal y ya no quedan existentes → pasar principal a nuevas
+      // si era principal y ya no quedan existentes → pasar principal a nuevas
+      if (image.isMain && updated.length === 0 && newImages.length > 0) {
+        const updatedNew = newImages.map((img, i) => ({
+          ...img,
+          isMain: i === 0,
+        }));
+
+        setNewImages(updatedNew);
+      }
       setExistingImages(updated);
 
       toast.success("Imagen eliminada", { id: toastId });
@@ -229,8 +230,40 @@ function EditProduct() {
     }
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const copyToClipboard = (text) => {
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text);
+    } else {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.left = "-9999px";
+
+      document.body.appendChild(textarea);
+
+      textarea.focus();
+      textarea.select();
+
+      document.execCommand("copy");
+
+      textarea.remove();
+    }
+
+    setCopied(true);
+
+    setTimeout(() => {
+      setCopied(false);
+    }, 2000);
+  };
+
+  const onSubmit = async (data) => {
+    if (existingImages.length + newImages.length === 0) {
+      setError("images", {
+        type: "manual",
+        message: "Debes tener al menos una imagen",
+      });
+      return;
+    }
 
     setLoading(true);
     showLoading("Actualizando producto...");
@@ -238,10 +271,10 @@ function EditProduct() {
     try {
       const formData = new FormData();
 
-      formData.append("name", name);
-      formData.append("price", price);
-      formData.append("description", description);
-      formData.append("templateId", selectedTemplate.id);
+      formData.append("name", data.name);
+      formData.append("price", data.price);
+      formData.append("description", data.description);
+      formData.append("templateId", data.templateId);
 
       newImages.forEach((img) => {
         formData.append("images", img.file);
@@ -272,7 +305,6 @@ function EditProduct() {
       showSuccess("Producto actualizado correctamente");
 
       setNewImages([]);
-
       fetchProduct();
     } catch (error) {
       showError(error.response?.data.error || "Error al actualizar producto");
@@ -281,26 +313,51 @@ function EditProduct() {
     }
   };
 
-  const copyToClipboard = (text) => {
-    if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(text);
-    } else {
-      const textarea = document.createElement("textarea");
-      textarea.value = text;
-      textarea.style.position = "fixed";
-      textarea.style.left = "-9999px";
-      document.body.appendChild(textarea);
-      textarea.select();
-      document.execCommand("copy");
-      textarea.remove();
+  useEffect(() => {
+    updateWidth();
+    window.addEventListener("resize", updateWidth);
+    window.addEventListener("orientationchange", updateWidth);
+
+    return () => {
+      window.removeEventListener("resize", updateWidth);
+      window.removeEventListener("orientationchange", updateWidth);
+    };
+  }, []);
+
+  useEffect(() => {
+    fetchProduct();
+  }, [id]);
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 768px)");
+
+    const listener = (e) => setIsMobile(e.matches);
+
+    media.addEventListener("change", listener);
+    return () => media.removeEventListener("change", listener);
+  }, []);
+
+  useEffect(() => {
+    if (existingImages.length === 0 && newImages.length > 0) {
+      if (!newImages.some((img) => img.isMain)) {
+        const updated = newImages.map((img, i) => ({
+          ...img,
+          isMain: i === 0,
+        }));
+
+        setNewImages(updated);
+      }
     }
+  }, [existingImages, newImages]);
 
-    setCopied(true);
+  useEffect(() => {
+    socket.on("uploadProgress", (data) => {
+      const message = `Subiendo imágenes ${data.current}/${data.total}`;
+      showLoading(message);
+    });
 
-    setTimeout(() => {
-      setCopied(false);
-    }, 2000); // vuelve al icono original en 2 segundos
-  };
+    return () => socket.off("uploadProgress");
+  }, []);
 
   if (initialLoading) {
     return (
@@ -312,7 +369,10 @@ function EditProduct() {
 
   return (
     <div className="max-w-4xl mx-auto contenedor">
-      <form onSubmit={handleSubmit} className="px-6 pt-3 pb-6 space-y-2">
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        className="px-6 pt-3 pb-6 space-y-2"
+      >
         <div className="flex justify-between items-center">
           <h2 className="font-semibold">Editar Producto</h2>
 
@@ -334,6 +394,8 @@ function EditProduct() {
           disabled={totalImages >= 6}
           className="hidden"
         />
+
+        {/* CAROUSEL IMAGES */}
 
         <div
           className={`corrousel-container ${
@@ -424,15 +486,25 @@ function EditProduct() {
           </label>
         </div>
 
+        {errors.images && (
+          <p className="text-red-500 text-sm">{errors.images.message}</p>
+        )}
+
         <div>
           <label className="block font-medium mb-1 text-gray-500">Nombre</label>
 
           <input
+            {...register("name", {
+              required: "El nombre es obligatorio",
+              minLength: { value: 3, message: "Mínimo 3 caracteres" },
+            })}
             className="w-full border rounded-lg p-2 border-gray-500 text-gray-500"
             placeholder="Nombre del producto"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
           />
+
+          {errors.name && (
+            <p className="text-red-500 text-sm">{errors.name.message}</p>
+          )}
         </div>
 
         <div>
@@ -440,11 +512,17 @@ function EditProduct() {
 
           <input
             type="number"
+            {...register("price", {
+              required: "El precio es obligatorio",
+              min: { value: 1, message: "Debe ser mayor a 0" },
+            })}
             className="w-full border rounded-lg p-2 border-gray-500 text-gray-500"
             placeholder="Precio"
-            value={price}
-            onChange={(e) => setPrice(e.target.value)}
           />
+
+          {errors.price && (
+            <p className="text-red-500 text-sm">{errors.price.message}</p>
+          )}
         </div>
 
         <div>
@@ -453,11 +531,9 @@ function EditProduct() {
           </label>
 
           <textarea
+            {...register("description")}
             className="w-full border rounded-lg p-2 border-gray-500 text-gray-500"
             rows="3"
-            placeholder="Descripción"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
           />
         </div>
 
@@ -467,15 +543,8 @@ function EditProduct() {
           </label>
 
           <select
+            {...register("templateId")}
             className="w-full border rounded-lg p-2 border-gray-500 text-gray-500"
-            value={selectedTemplate.id}
-            onChange={(e) => {
-              const template = templates.find(
-                (t) => t.id === Number(e.target.value),
-              );
-
-              setSelectedTemplate(template);
-            }}
           >
             {templates.map((t) => (
               <option key={t.id} value={t.id}>
@@ -493,7 +562,7 @@ function EditProduct() {
 
             <button
               onClick={() => copyToClipboard(previewMessage)}
-              className="absolute top-3 right-3 p-2 hover:bg-gray-200 rounded-md transition"
+              className="absolute top-3 right-3 p-2 hover:bg-gray-200 rounded-md"
               type="button"
             >
               {copied ? <Check size={16} /> : <Copy size={16} />}
@@ -502,18 +571,6 @@ function EditProduct() {
             <pre className="whitespace-pre-wrap text-sm">{previewMessage}</pre>
           </div>
         )}
-
-        <div className="flex justify-between items-center">
-          <h2 className="font-semibold">Editar Producto</h2>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="bg-green-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-green-700 disabled:opacity-50"
-          >
-            {loading ? "Guardando..." : "Guardar"}
-          </button>
-        </div>
       </form>
     </div>
   );

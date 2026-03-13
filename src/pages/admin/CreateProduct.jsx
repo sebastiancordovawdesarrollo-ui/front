@@ -1,27 +1,51 @@
 import { useState, useRef, useEffect } from "react";
 import { Copy, Check, ImagePlus, X } from "lucide-react";
 import toast from "react-hot-toast";
+import { useForm } from "react-hook-form";
 
 import { createProductRequest } from "../../services/productService";
 import { socket } from "../../socket/socket";
 
-//UTILS
 import { validateImages } from "../../utils/fileValidation";
 import { templates } from "../../utils/productTemplates";
 import { generateDescription } from "../../utils/generateDescription";
 
 function CreateProduct() {
-  const [name, setName] = useState("");
-  const [price, setPrice] = useState("");
-  const [description, setDescription] = useState("");
-  const [images, setImages] = useState([]);
+  const {
+    register,
+    handleSubmit,
+    watch,
+    setError,
+    clearErrors,
+    formState: { errors },
+    reset,
+  } = useForm({
+    defaultValues: {
+      name: "",
+      price: "",
+      description: "",
+      templateId: templates[0].id,
+    },
+  });
 
-  const [selectedTemplate, setSelectedTemplate] = useState(templates[0]);
-  const toastIdRef = useRef(null);
-  const carouselRef = useRef(null);
+  const name = watch("name");
+  const price = watch("price");
+  const description = watch("description");
+  const templateId = watch("templateId");
+
+  const selectedTemplate = templates.find((t) => t.id === Number(templateId));
+
+  const [images, setImages] = useState([]);
   const [copied, setCopied] = useState(false);
   const [width, setWidth] = useState(false);
   const [loading, setLocalLoading] = useState(false);
+
+  const [isMobile, setIsMobile] = useState(
+    window.matchMedia("(max-width: 768px)").matches,
+  );
+
+  const toastIdRef = useRef(null);
+  const carouselRef = useRef(null);
 
   const previewMessage = generateDescription(selectedTemplate.template, {
     nombre: name,
@@ -47,26 +71,31 @@ function CreateProduct() {
     toastIdRef.current = null;
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const onSubmit = async (data) => {
+    if (images.length === 0) {
+      setError("images", { message: "Debes subir al menos una imagen" });
+      return;
+    }
+
     setLocalLoading(true);
     showLoading("Creando producto...");
+
     try {
       const formData = new FormData();
-      formData.append("name", name);
-      formData.append("price", price);
-      formData.append("description", description);
-      formData.append("templateId", selectedTemplate.id);
+
+      formData.append("name", data.name);
+      formData.append("price", data.price);
+      formData.append("description", data.description);
+      formData.append("templateId", data.templateId);
 
       images.forEach((img) => {
         formData.append("images", img.file);
       });
 
       const mainIndex = images.findIndex((img) => img.isMain);
-
       formData.append("mainImageIndex", mainIndex);
 
-      const res = await createProductRequest(formData, (progressEvent) => {
+      await createProductRequest(formData, (progressEvent) => {
         const percent = Math.round(
           (progressEvent.loaded * 100) / progressEvent.total,
         );
@@ -76,11 +105,8 @@ function CreateProduct() {
 
       showSuccess("Producto creado correctamente");
 
-      setName("");
-      setPrice("");
-      setDescription("");
+      reset();
       setImages([]);
-      setSelectedTemplate(templates[0]);
     } catch (error) {
       showError(error.response?.data.error || "Error al crear el producto");
     } finally {
@@ -93,7 +119,6 @@ function CreateProduct() {
 
     const { validFiles, errors } = validateImages(files);
 
-    // mostrar errores separados
     errors.forEach((err) => {
       if (err.error === "type") {
         showError(`${err.file.name} no es una imagen válida`);
@@ -126,10 +151,11 @@ function CreateProduct() {
         merged[0].isMain = true;
       }
 
+      clearErrors("images");
+
       return merged;
     });
 
-    // scroll al final del carrusel
     setTimeout(() => {
       if (carouselRef.current) {
         carouselRef.current.scrollTo({
@@ -169,9 +195,14 @@ function CreateProduct() {
       textarea.value = text;
       textarea.style.position = "fixed";
       textarea.style.left = "-9999px";
+
       document.body.appendChild(textarea);
+
+      textarea.focus();
       textarea.select();
+
       document.execCommand("copy");
+
       textarea.remove();
     }
 
@@ -179,10 +210,12 @@ function CreateProduct() {
 
     setTimeout(() => {
       setCopied(false);
-    }, 2000); // vuelve al icono original en 2 segundos
+    }, 2000);
   };
 
   const updateWidth = () => {
+
+    if(!isMobile) {return;}
     const parent = document.querySelector("#root");
     if (parent) {
       const w = parent.offsetWidth;
@@ -191,36 +224,21 @@ function CreateProduct() {
   };
 
   useEffect(() => {
-    const handleResize = () => {
-      updateWidth();
-    };
     updateWidth();
-    window.addEventListener("resize", handleResize);
-    window.addEventListener("orientationchange", handleResize);
+
+    window.addEventListener("resize", updateWidth);
+    window.addEventListener("orientationchange", updateWidth);
+
     return () => {
-      window.removeEventListener("resize", handleResize);
-      window.removeEventListener("orientationchange", handleResize);
+      window.removeEventListener("resize", updateWidth);
+      window.removeEventListener("orientationchange", updateWidth);
     };
   }, []);
-
-  useEffect(() => {
-    const data = {
-      nombre: name,
-      precio: price,
-      descripcion: description,
-    };
-
-    const result = generateDescription(selectedTemplate.template, data);
-  }, [selectedTemplate]);
 
   useEffect(() => {
     socket.on("uploadProgress", (data) => {
       const message = `Subiendo imágenes ${data.current}/${data.total}`;
       showLoading(message);
-      // cuando termina
-      if (data.current === data.total) {
-        //showSuccess("Fotos subidas correctamente");
-      }
     });
 
     return () => {
@@ -228,40 +246,42 @@ function CreateProduct() {
     };
   }, []);
 
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 768px)");
+
+    const listener = (e) => setIsMobile(e.matches);
+
+    media.addEventListener("change", listener);
+    return () => media.removeEventListener("change", listener);
+  }, []);
+
   return (
     <div className="max-w-4xl mx-auto contenedor">
       <form
-        onSubmit={handleSubmit}
-        className=" px-6 pt-3 pb-6 space-y-2"
-        id="createProductForm"
+        onSubmit={handleSubmit(onSubmit)}
+        className="px-6 pt-3 pb-6 space-y-2"
       >
         <div className="flex justify-between items-center">
           <h2 className="font-semibold">Crear Producto</h2>
 
           <button
             type="submit"
-            form="createProductForm"
             disabled={loading}
             className="bg-green-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-green-700 disabled:opacity-50"
           >
             {loading ? "Publicando..." : "Publicar"}
           </button>
         </div>
-        {/* subir imagenes */}
-        <div className>
-          {/* input oculto */}
-          <input
-            id="imageUpload"
-            type="file"
-            multiple
-            accept="image/*"
-            onChange={handleImages}
-            disabled={images.length >= 6}
-            className="hidden"
-          />
-        </div>
 
-        {/* preview */}
+        <input
+          id="imageUpload"
+          type="file"
+          multiple
+          accept="image/*"
+          onChange={handleImages}
+          disabled={images.length >= 6}
+          className="hidden"
+        />
 
         <div
           className={`corrousel-container ${
@@ -283,23 +303,20 @@ function CreateProduct() {
                     className="w-full h-32 object-cover rounded"
                   />
 
-                  {/* botón eliminar */}
                   <button
                     type="button"
                     onClick={() => removeImage(index)}
-                    className="absolute top-2 right-2 w-6 h-6 flex items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80 transition"
+                    className="absolute top-2 right-2 w-6 h-6 flex items-center justify-center rounded-full bg-black/60 text-white"
                   >
                     <X size={14} />
                   </button>
 
-                  {/* radio principal */}
                   <label className="absolute bottom-2 left-2 flex items-center gap-1 bg-black/50 text-white text-xs px-2 py-1 rounded cursor-pointer">
                     <input
                       type="radio"
                       name="mainImage"
                       checked={img.isMain}
                       onChange={() => setMainImage(index)}
-                      
                     />
                     Principal
                   </label>
@@ -307,7 +324,6 @@ function CreateProduct() {
               </div>
             ))}
 
-            {/* botón agregar */}
             {images.length < 6 && (
               <div className="flex flex-col items-center justify-center gap-2">
                 <label
@@ -329,67 +345,67 @@ function CreateProduct() {
           <label className="block font-medium text-sm text-gray-500">
             Imágenes ({images.length}/6)
           </label>
+          {errors.images && (
+            <p className="text-red-500 text-sm">{errors.images.message}</p>
+          )}
         </div>
 
-        {/* nombre */}
         <div>
           <label className="block font-medium mb-1 text-gray-500">Nombre</label>
 
           <input
+            {...register("name", {
+              required: "El nombre es obligatorio",
+              minLength: { value: 3, message: "Mínimo 3 caracteres" },
+            })}
             className="w-full border rounded-lg p-2 border-gray-500"
             placeholder="Nombre del producto"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-            type="text"
           />
+
+          {errors.name && (
+            <p className="text-red-500 text-sm">{errors.name.message}</p>
+          )}
         </div>
 
-        {/* precio */}
         <div>
           <label className="block font-medium mb-1 text-gray-500">Precio</label>
 
           <input
             type="number"
+            {...register("price", {
+              required: "El precio es obligatorio",
+              min: { value: 1, message: "Debe ser mayor a 0" },
+            })}
             className="w-full border rounded-lg p-2 border-gray-500"
             placeholder="Precio"
-            value={price}
-            onChange={(e) => setPrice(e.target.value)}
-            required
           />
+
+          {errors.price && (
+            <p className="text-red-500 text-sm">{errors.price.message}</p>
+          )}
         </div>
 
-        {/* descripcion */}
         <div>
           <label className="block font-medium mb-1 text-gray-500">
             Descripción
           </label>
 
           <textarea
+            {...register("description")}
             className="w-full border rounded-lg p-2 border-gray-500"
             rows="3"
             placeholder="Descripción"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
           />
         </div>
 
-        {/* plantilla */}
         <div>
           <label className="block font-medium mb-1 text-gray-500">
             Plantilla de descripción
           </label>
 
           <select
+            {...register("templateId")}
             className="w-full border rounded-lg p-2 border-gray-500 text-gray-500"
-            value={selectedTemplate.id}
-            onChange={(e) => {
-              const template = templates.find(
-                (t) => t.id === Number(e.target.value),
-              );
-
-              setSelectedTemplate(template);
-            }}
           >
             {templates.map((t) => (
               <option key={t.id} value={t.id}>
@@ -407,8 +423,7 @@ function CreateProduct() {
 
             <button
               onClick={() => copyToClipboard(previewMessage)}
-              className="absolute top-3 right-3 p-2 hover:bg-gray-200 rounded-md transition"
-              title="Copiar mensaje"
+              className="absolute top-3 right-3 p-2 hover:bg-gray-200 rounded-md"
               type="button"
             >
               {copied ? <Check size={16} /> : <Copy size={16} />}
@@ -417,18 +432,6 @@ function CreateProduct() {
             <pre className="whitespace-pre-wrap text-sm">{previewMessage}</pre>
           </div>
         )}
-        <div className="flex justify-between items-center">
-          <h2 className="font-semibold">Crear Producto</h2>
-
-          <button
-            type="submit"
-            form="createProductForm"
-            disabled={loading}
-            className="bg-green-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-green-700 disabled:opacity-50"
-          >
-            {loading ? "Publicando..." : "Publicar"}
-          </button>
-        </div>
       </form>
     </div>
   );
