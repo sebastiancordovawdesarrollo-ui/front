@@ -1,134 +1,166 @@
 import { useState, useEffect, useRef } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams } from "react-router-dom";
+import { Copy, Check, ImagePlus, X } from "lucide-react";
+import toast from "react-hot-toast";
+
 import {
   getProductByIdRequest,
   updateProductRequest,
   deleteProductImageRequest,
 } from "../../services/productService";
+
 import { socket } from "../../socket/socket";
-import toast from "react-hot-toast";
+
 import { validateImages } from "../../utils/fileValidation";
-
-import { Copy, Check } from "lucide-react";
-
 import { templates } from "../../utils/productTemplates";
 import { generateDescription } from "../../utils/generateDescription";
 
 function EditProduct() {
   const { id } = useParams();
-  const navigate = useNavigate();
+
   const toastIdRef = useRef(null);
+  const carouselRef = useRef(null);
 
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [description, setDescription] = useState("");
-  const [newImages, setNewImages] = useState([]);
+
   const [existingImages, setExistingImages] = useState([]);
+  const [newImages, setNewImages] = useState([]);
+
+  const [selectedTemplate, setSelectedTemplate] = useState(templates[0]);
+
+  const [copied, setCopied] = useState(false);
+  const [width, setWidth] = useState(false);
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
-  const [selectedTemplate, setSelectedTemplate] = useState(templates[0]);
+
   const previewMessage = generateDescription(selectedTemplate.template, {
     nombre: name,
     precio: price,
     descripcion: description,
   });
-  const [copied, setCopied] = useState(false);
 
-  // Cargar producto
+  const showLoading = (message) => {
+    if (!toastIdRef.current) {
+      toastIdRef.current = toast.loading(message);
+    } else {
+      toast.loading(message, { id: toastIdRef.current });
+    }
+  };
+
+  const showSuccess = (message) => {
+    toast.success(message, { id: toastIdRef.current });
+    toastIdRef.current = null;
+  };
+
+  const showError = (message) => {
+    toast.error(message, { id: toastIdRef.current });
+    toastIdRef.current = null;
+  };
+
   const fetchProduct = async () => {
     try {
       const product = await getProductByIdRequest(id);
+
       setName(product.name);
       setPrice(product.price);
       setDescription(product.description || "");
       setExistingImages(product.images || []);
-      setInitialLoading(false);
       setSelectedTemplate(templates[product.templateId] || templates[0]);
 
       setNewImages([]);
-    } catch (error) {
+
+      setInitialLoading(false);
+    } catch {
       toast.error("Error al cargar el producto");
     }
   };
 
-  useEffect(() => {
-    fetchProduct();
-  }, [id, navigate]);
+  const updateWidth = () => {
+    const parent = document.querySelector("#root");
+    if (parent) {
+      const w = parent.offsetWidth;
+      setWidth(w);
+    }
+  };
 
   useEffect(() => {
-    const data = {
-      nombre: name,
-      precio: price,
-      descripcion: description,
+    const handleResize = () => {
+      updateWidth();
     };
-
-    const result = generateDescription(selectedTemplate.template, data);
-  }, [selectedTemplate]);
-
-  // Socket para progreso de subida
-  useEffect(() => {
-    socket.on("uploadProgress", (data) => {
-      const message = `Subiendo imágenes ${data.current}/${data.total}`;
-
-      if (!toastIdRef.current) {
-        toastIdRef.current = toast.loading(message);
-      } else {
-        toast.loading(message, {
-          id: toastIdRef.current,
-        });
-      }
-
-      if (data.current === data.total) {
-        toast.success("Fotos subidas correctamente", {
-          id: toastIdRef.current,
-        });
-        toastIdRef.current = null;
-      }
-    });
-
+    updateWidth();
+    window.addEventListener("resize", handleResize);
+    window.addEventListener("orientationchange", handleResize);
     return () => {
-      socket.off("uploadProgress");
+      window.removeEventListener("resize", handleResize);
+      window.removeEventListener("orientationchange", handleResize);
     };
   }, []);
 
-  const handleNewImages = (e) => {
+  useEffect(() => {
+    fetchProduct();
+  }, [id]);
+
+  useEffect(() => {
+    socket.on("uploadProgress", (data) => {
+      const message = `Subiendo imágenes ${data.current}/${data.total}`;
+      showLoading(message);
+    });
+
+    return () => socket.off("uploadProgress");
+  }, []);
+
+  const totalImages = existingImages.length + newImages.length;
+
+  const handleImages = (e) => {
     const files = Array.from(e.target.files);
+
     const { validFiles, errors } = validateImages(files);
 
     errors.forEach((err) => {
       if (err.error === "type") {
-        toast.error(`${err.file.name} no es una imagen válida`);
+        showError(`${err.file.name} no es una imagen válida`);
       }
+
       if (err.error === "size") {
-        toast.error(`${err.file.name} supera los 20MB`);
+        showError(`${err.file.name} supera los 20MB`);
       }
     });
 
-    setNewImages((prevImages) => {
-      const currentTotal = existingImages.length + prevImages.length;
-      const availableSlots = 6 - currentTotal;
+    setNewImages((prev) => {
+      const availableSlots = 6 - (existingImages.length + prev.length);
 
       if (availableSlots <= 0) {
-        toast.error(
-          "Ya tienes el máximo de 6 imágenes. Elimina algunas antes de agregar nuevas.",
-        );
-        return prevImages;
+        showError("Solo puedes subir máximo 6 imágenes");
+        return prev;
       }
 
       const filesToAdd = validFiles.slice(0, availableSlots);
-      const newImagesData = filesToAdd.map((file) => ({
+
+      const mapped = filesToAdd.map((file) => ({
         file,
         url: URL.createObjectURL(file),
         isMain: false,
       }));
 
-      return [...prevImages, ...newImagesData];
+      return [...prev, ...mapped];
     });
+
+    // scroll al final del carrusel
+    setTimeout(() => {
+      if (carouselRef.current) {
+        carouselRef.current.scrollTo({
+          left: carouselRef.current.scrollWidth,
+          behavior: "auto",
+        });
+      }
+    }, 50);
 
     e.target.value = null;
   };
 
-  const setMainImage = (index, isExisting = false) => {
+  const setMainImage = (index, isExisting) => {
     const updatedExisting = existingImages.map((img, i) => ({
       ...img,
       isMain: isExisting && i === index,
@@ -144,52 +176,53 @@ function EditProduct() {
   };
 
   const removeNewImage = (index) => {
-    const updatedImages = newImages.filter((_, i) => i !== index);
-    setNewImages(updatedImages);
+    const updated = newImages.filter((_, i) => i !== index);
+    setNewImages(updated);
   };
 
   const removeExistingImage = async (index) => {
-    if (confirm("¿Seguro de eliminar imagen?")) {
-      const image = existingImages[index];
-      const toastId = toast.loading("Eliminando imagen...");
+    if (!confirm("¿Seguro de eliminar imagen?")) return;
 
-      try {
-        await deleteProductImageRequest(id, image.id);
-        const updatedImages = existingImages.filter((_, i) => i !== index);
+    const image = existingImages[index];
+    const toastId = toast.loading("Eliminando imagen...");
 
-        // Si la imagen eliminada era principal, marcar la primera como principal
-        if (image.isMain && updatedImages.length > 0) {
-          updatedImages[0].isMain = true;
-        }
+    try {
+      await deleteProductImageRequest(id, image.id);
 
-        setExistingImages(updatedImages);
-        toast.success("Imagen eliminada", { id: toastId });
-      } catch (error) {
-        toast.error("Error al eliminar la imagen", { id: toastId });
-        console.error("Error:", error);
+      const updated = existingImages.filter((_, i) => i !== index);
+
+      if (image.isMain && updated.length > 0) {
+        updated[0].isMain = true;
       }
+
+      setExistingImages(updated);
+
+      toast.success("Imagen eliminada", { id: toastId });
+    } catch {
+      toast.error("Error al eliminar imagen", { id: toastId });
     }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
     setLoading(true);
-    const toastId = toast.loading("Actualizando producto...");
+    showLoading("Actualizando producto...");
 
     try {
       const formData = new FormData();
+
       formData.append("name", name);
       formData.append("price", price);
       formData.append("description", description);
+      formData.append("templateId", selectedTemplate.id);
 
-      // Agregar nuevas imágenes si existen
       newImages.forEach((img) => {
         formData.append("images", img.file);
       });
-      formData.append("templateId", selectedTemplate.id);
 
-      // Determinar índice de imagen principal
       let mainImageIndex = -1;
+
       const mainExistingId = existingImages.find((img) => img.isMain)?.id;
       const mainNew = newImages.findIndex((img) => img.isMain);
 
@@ -199,42 +232,26 @@ function EditProduct() {
 
       formData.append("mainImageIndex", mainImageIndex);
       formData.append("updatedExisting", mainExistingId);
-      console.log("pasa 1");
-      const res = await updateProductRequest(id, formData, (progressEvent) => {
+
+      await updateProductRequest(id, formData, (progressEvent) => {
         const percent = Math.round(
           (progressEvent.loaded * 100) / progressEvent.total,
         );
-        toast.loading(`Optimizando imágenes... ${percent}%`, { id: toastId });
+
+        showLoading(`Optimizando imágenes... ${percent}%`);
       });
 
-      console.log("pasa 2", res);
+      showSuccess("Producto actualizado correctamente");
 
-    
+      setNewImages([]);
 
-      toast.success("Producto actualizado correctamente", {
-        id: toastId,
-      });
       fetchProduct();
-      //navigate("/admin/products");
     } catch (error) {
-      console.log("pasa 3");
-      toast.error(
-        error.response?.data.error || "Error al actualizar el producto",
-        { id: toastId },
-      );
-      console.error("Error:", error);
+      showError(error.response?.data.error || "Error al actualizar producto");
     } finally {
       setLoading(false);
     }
   };
-
-  if (initialLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-lg">Cargando producto...</div>
-      </div>
-    );
-  }
 
   const copyToClipboard = (text) => {
     if (navigator.clipboard && window.isSecureContext) {
@@ -257,46 +274,157 @@ function EditProduct() {
     }, 2000); // vuelve al icono original en 2 segundos
   };
 
-  const totalImages = existingImages.length + newImages.length;
+  if (initialLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        Cargando producto...
+      </div>
+    );
+  }
 
   return (
-    <div className="max-w-4xl mx-auto p-6">
-      <h1 className="text-2xl font-bold mb-6">Editar producto</h1>
+    <div className="max-w-4xl mx-auto contenedor">
+      <form onSubmit={handleSubmit} className="px-6 pt-3 pb-6 space-y-2">
+        <div className="flex justify-between items-center">
+          <h2 className="font-semibold">Editar Producto</h2>
 
-      <form
-        onSubmit={handleSubmit}
-        className="bg-white shadow rounded-xl p-6 space-y-6"
-      >
-        {/* nombre */}
+          <button
+            type="submit"
+            disabled={loading}
+            className="bg-green-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-green-700 disabled:opacity-50"
+          >
+            {loading ? "Guardando..." : "Guardar"}
+          </button>
+        </div>
+
+        <input
+          id="imageUpload"
+          type="file"
+          multiple
+          accept="image/*"
+          onChange={handleImages}
+          disabled={totalImages >= 6}
+          className="hidden"
+        />
+
+        <div
+          className={`corrousel-container ${
+            totalImages === 0 ? "flex items-center justify-center" : ""
+          }`}
+           style={{ width: `${width - 48}px` }}
+          ref={carouselRef}
+        >
+          <div className="carrousel">
+            {existingImages.map((img, index) => (
+              <div key={img.id} className="rounded-lg item bg-white shadow-sm">
+                <div className="relative">
+                  <img
+                    src={img.url}
+                    className="w-full h-32 object-cover rounded"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => removeExistingImage(index)}
+                    className="absolute top-2 right-2 w-6 h-6 flex items-center justify-center rounded-full bg-black/60 text-white"
+                  >
+                    <X size={14} />
+                  </button>
+
+                  <label className="absolute bottom-2 left-2 flex items-center gap-1 bg-black/50 text-white text-xs px-2 py-1 rounded cursor-pointer">
+                    <input
+                      type="radio"
+                      name="mainImage"
+                      checked={img.isMain}
+                      onChange={() => setMainImage(index, true)}
+                    />
+                    Principal
+                  </label>
+                </div>
+              </div>
+            ))}
+
+            {newImages.map((img, index) => (
+              <div key={index} className="rounded-lg item bg-white shadow-sm">
+                <div className="relative">
+                  <img
+                    src={img.url}
+                    className="w-full h-32 object-cover rounded"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => removeNewImage(index)}
+                    className="absolute top-2 right-2 w-6 h-6 flex items-center justify-center rounded-full bg-black/60 text-white"
+                  >
+                    <X size={14} />
+                  </button>
+
+                  <label className="absolute bottom-2 left-2 flex items-center gap-1 bg-black/50 text-white text-xs px-2 py-1 rounded cursor-pointer">
+                    <input
+                      type="radio"
+                      name="mainImage"
+                      checked={img.isMain}
+                      onChange={() => setMainImage(index, false)}
+                    />
+                    Principal
+                  </label>
+                </div>
+              </div>
+            ))}
+
+            <div className="flex flex-col items-center justify-center gap-2">
+              <label
+                htmlFor="imageUpload"
+                className={`mx-6 w-16 h-16 flex items-center justify-center rounded-full border-2 border-dashed cursor-pointer hover:bg-gray-100 transition
+                ${totalImages >= 6 ? "opacity-50 cursor-not-allowed" : ""}`}
+              >
+                <ImagePlus size={24} />
+              </label>
+
+              <span className="text-sm text-gray-600 text-center">
+                Agregar imagen
+              </span>
+            </div>
+          </div>
+        </div>
+
         <div>
-          <label className="block font-medium mb-1">Nombre</label>
+          <label className="block font-medium text-sm text-gray-500">
+            Imágenes ({totalImages}/6)
+          </label>
+        </div>
+
+        <div>
+          <label className="block font-medium mb-1 text-gray-500">Nombre</label>
+
           <input
-            className="w-full border rounded-lg p-2"
+            className="w-full border rounded-lg p-2 border-gray-500 text-gray-500"
             placeholder="Nombre del producto"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            required
           />
         </div>
 
-        {/* precio */}
         <div>
-          <label className="block font-medium mb-1">Precio</label>
+          <label className="block font-medium mb-1 text-gray-500">Precio</label>
+
           <input
             type="number"
-            className="w-full border rounded-lg p-2"
+            className="w-full border rounded-lg p-2 border-gray-500 text-gray-500"
             placeholder="Precio"
             value={price}
             onChange={(e) => setPrice(e.target.value)}
-            required
           />
         </div>
 
-        {/* descripcion */}
         <div>
-          <label className="block font-medium mb-1">Descripción</label>
+          <label className="block font-medium mb-1 text-gray-500">
+            Descripción
+          </label>
+
           <textarea
-            className="w-full border rounded-lg p-2"
+            className="w-full border rounded-lg p-2 border-gray-500 text-gray-500"
             rows="3"
             placeholder="Descripción"
             value={description}
@@ -304,14 +432,13 @@ function EditProduct() {
           />
         </div>
 
-        {/* plantilla */}
         <div>
-          <label className="block font-medium mb-1">
+          <label className="block font-medium mb-1 text-gray-500">
             Plantilla de descripción
           </label>
 
           <select
-            className="w-full border rounded-lg p-2"
+            className="w-full border rounded-lg p-2 border-gray-500 text-gray-500"
             value={selectedTemplate.id}
             onChange={(e) => {
               const template = templates.find(
@@ -338,7 +465,6 @@ function EditProduct() {
             <button
               onClick={() => copyToClipboard(previewMessage)}
               className="absolute top-3 right-3 p-2 hover:bg-gray-200 rounded-md transition"
-              title="Copiar mensaje"
               type="button"
             >
               {copied ? <Check size={16} /> : <Copy size={16} />}
@@ -348,125 +474,15 @@ function EditProduct() {
           </div>
         )}
 
-        {/* imágenes existentes */}
-        {existingImages.length > 0 && (
-          <div>
-            <label className="block font-medium mb-2">
-              Imágenes actuales ({existingImages.length})
-            </label>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-              {existingImages.map((img, index) => (
-                <div key={img.id} className="border rounded-lg p-2 relative">
-                  <img
-                    src={img.url}
-                    alt=""
-                    className="w-full h-32 object-cover rounded"
-                  />
-                  {img.isMain && (
-                    <div className="absolute top-2 right-2 bg-green-500 text-white text-xs px-2 py-1 rounded">
-                      Principal
-                    </div>
-                  )}
-                  <div className="flex items-center justify-between mt-2 gap-2 flex-col">
-                    <label className="flex items-center gap-1 text-sm">
-                      <input
-                        type="radio"
-                        name="mainImage"
-                        checked={img.isMain}
-                        onChange={() => setMainImage(index, true)}
-                      />
-                      Principal
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => removeExistingImage(index)}
-                      className="text-red-500 text-sm w-full py-1 border border-red-500 rounded hover:bg-red-50"
-                    >
-                      Eliminar
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+        <div className="flex justify-between items-center">
+          <h2 className="font-semibold">Editar Producto</h2>
 
-        {/* subir nuevas imágenes */}
-        <div>
-          <label className="block font-medium mb-2">
-            Agregar imágenes ({totalImages}/6)
-            {totalImages === 6 && (
-              <span className="text-sm text-gray-500 ml-2">
-                (Alcanzaste el máximo)
-              </span>
-            )}
-          </label>
-
-          <input
-            type="file"
-            multiple
-            accept="image/*"
-            onChange={handleNewImages}
-            disabled={totalImages >= 6}
-            className="w-full border rounded-lg p-2"
-          />
-        </div>
-
-        {/* preview de nuevas imágenes */}
-        {newImages.length > 0 && (
-          <div>
-            <label className="block font-medium mb-2">
-              Nuevas imágenes ({newImages.length})
-            </label>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-              {newImages.map((img, index) => (
-                <div key={index} className="border rounded-lg p-2">
-                  <img
-                    src={img.url}
-                    alt=""
-                    className="w-full h-32 object-cover rounded"
-                  />
-
-                  <div className="flex items-center justify-between mt-2 gap-2 flex-col">
-                    <label className="flex items-center gap-1 text-sm">
-                      <input
-                        type="radio"
-                        name="mainImageNew"
-                        checked={img.isMain}
-                        onChange={() => setMainImage(index, false)}
-                      />
-                      Principal
-                    </label>
-
-                    <button
-                      type="button"
-                      onClick={() => removeNewImage(index)}
-                      className="text-red-500 text-sm w-full py-1 border border-red-500 rounded hover:bg-red-50"
-                    >
-                      Eliminar
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* guardar */}
-        <div className="flex gap-2">
           <button
             type="submit"
             disabled={loading}
-            className="flex-1 bg-green-600 text-white py-3 rounded-lg font-semibold hover:bg-green-700 disabled:opacity-50"
+            className="bg-green-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-green-700 disabled:opacity-50"
           >
-            {loading ? "Guardando..." : "Guardar cambios"}
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate("/admin/products")}
-            className="flex-1 bg-gray-300 text-gray-800 py-3 rounded-lg font-semibold hover:bg-gray-400"
-          >
-            Cancelar
+            {loading ? "Guardando..." : "Guardar"}
           </button>
         </div>
       </form>

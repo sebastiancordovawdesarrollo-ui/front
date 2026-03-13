@@ -235,7 +235,7 @@ function CreateProduct() {
         className=" px-6 pt-3 pb-6 space-y-2"
         id="createProductForm"
       >
-        <div className=" left-0 w-full bg-white px-6 py-3 flex justify-between items-center">
+        <div className="flex justify-between items-center">
           <h2 className="font-semibold">Crear Producto</h2>
 
           <button
@@ -414,7 +414,7 @@ function CreateProduct() {
             <pre className="whitespace-pre-wrap text-sm">{previewMessage}</pre>
           </div>
         )}
-         <div className=" left-0 w-full bg-white px-6 py-3 flex justify-between items-center">
+         <div className="flex justify-between items-center">
           <h2 className="font-semibold">Crear Producto</h2>
 
           <button
