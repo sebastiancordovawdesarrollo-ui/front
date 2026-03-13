@@ -185,7 +185,7 @@ function EditProduct() {
     const total = existingImages.length + newImages.length;
 
     if (total <= 1) {
-      toast.error("Debe quedar al menos una imagen");
+      showLoading("Debe quedar al menos una imagen");
       return;
     }
     const updated = newImages.filter((_, i) => i !== index);
@@ -195,13 +195,13 @@ function EditProduct() {
   const removeExistingImage = async (index) => {
     const total = existingImages.length + newImages.length;
     if (total <= 1) {
-      toast.error("Debe quedar al menos una imagen");
+      showError("Debe quedar al menos una imagen");
       return;
     }
     if (!confirm("¿Seguro de eliminar imagen?")) return;
 
     const image = existingImages[index];
-    const toastId = toast.loading("Eliminando imagen...");
+    showLoading("Eliminando imagen...");
 
     try {
       await deleteProductImageRequest(id, image.id);
@@ -224,9 +224,9 @@ function EditProduct() {
       }
       setExistingImages(updated);
 
-      toast.success("Imagen eliminada", { id: toastId });
+      showSuccess("Imagen eliminada")
     } catch {
-      toast.error("Error al eliminar imagen", { id: toastId });
+      showError("Error al eliminar imagen");
     }
   };
 
