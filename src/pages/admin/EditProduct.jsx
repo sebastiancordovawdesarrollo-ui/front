@@ -59,6 +59,17 @@ function EditProduct() {
     toastIdRef.current = null;
   };
 
+  function scrollToEnd() {
+    setTimeout(() => {
+      if (carouselRef.current) {
+        carouselRef.current.scrollTo({
+          left: carouselRef.current.scrollWidth,
+          behavior: "auto",
+        });
+      }
+    }, 50);
+  }
+
   const fetchProduct = async () => {
     try {
       const product = await getProductByIdRequest(id);
@@ -72,6 +83,7 @@ function EditProduct() {
       setNewImages([]);
 
       setInitialLoading(false);
+      scrollToEnd();
     } catch {
       toast.error("Error al cargar el producto");
     }
@@ -146,17 +158,7 @@ function EditProduct() {
 
       return [...prev, ...mapped];
     });
-
-    // scroll al final del carrusel
-    setTimeout(() => {
-      if (carouselRef.current) {
-        carouselRef.current.scrollTo({
-          left: carouselRef.current.scrollWidth,
-          behavior: "auto",
-        });
-      }
-    }, 50);
-
+    scrollToEnd();
     e.target.value = null;
   };
 
@@ -238,7 +240,9 @@ function EditProduct() {
           (progressEvent.loaded * 100) / progressEvent.total,
         );
 
-        showLoading(`Optimizando imágenes... ${percent}%`);
+        if (newImages.length) {
+          showLoading(`Optimizando imágenes... ${percent}%`);
+        }
       });
 
       showSuccess("Producto actualizado correctamente");
@@ -311,7 +315,7 @@ function EditProduct() {
           className={`corrousel-container ${
             totalImages === 0 ? "flex items-center justify-center" : ""
           }`}
-           style={{ width: `${width - 48}px` }}
+          style={{ width: `${width - 48}px` }}
           ref={carouselRef}
         >
           <div className="carrousel">
@@ -373,19 +377,20 @@ function EditProduct() {
               </div>
             ))}
 
-            <div className="flex flex-col items-center justify-center gap-2">
-              <label
-                htmlFor="imageUpload"
-                className={`mx-6 w-16 h-16 flex items-center justify-center rounded-full border-2 border-dashed cursor-pointer hover:bg-gray-100 transition
-                ${totalImages >= 6 ? "opacity-50 cursor-not-allowed" : ""}`}
-              >
-                <ImagePlus size={24} />
-              </label>
+            {totalImages < 6 && (
+              <div className="flex flex-col items-center justify-center gap-2">
+                <label
+                  htmlFor="imageUpload"
+                  className="mx-6 w-16 h-16 flex items-center justify-center rounded-full border-2 border-dashed cursor-pointer hover:bg-gray-100 transition"
+                >
+                  <ImagePlus size={24} />
+                </label>
 
-              <span className="text-sm text-gray-600 text-center">
-                Agregar imagen
-              </span>
-            </div>
+                <span className="text-sm text-gray-600 text-center">
+                  Agregar imagen
+                </span>
+              </div>
+            )}
           </div>
         </div>
 

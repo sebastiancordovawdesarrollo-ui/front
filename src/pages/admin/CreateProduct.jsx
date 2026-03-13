@@ -299,7 +299,7 @@ function CreateProduct() {
                       name="mainImage"
                       checked={img.isMain}
                       onChange={() => setMainImage(index)}
-                      className="accent-gray-500"
+                      
                     />
                     Principal
                   </label>
@@ -308,19 +308,20 @@ function CreateProduct() {
             ))}
 
             {/* botón agregar */}
-            <div className="flex flex-col items-center justify-center gap-2">
-              <label
-                htmlFor="imageUpload"
-                className={`mx-6 w-16 h-16 flex items-center justify-center rounded-full border-2 border-dashed cursor-pointer hover:bg-gray-100 transition
-      ${images.length >= 6 ? "opacity-50 cursor-not-allowed" : ""}`}
-              >
-                <ImagePlus size={24} />
-              </label>
+            {images.length < 6 && (
+              <div className="flex flex-col items-center justify-center gap-2">
+                <label
+                  htmlFor="imageUpload"
+                  className="mx-6 w-16 h-16 flex items-center justify-center rounded-full border-2 border-dashed cursor-pointer hover:bg-gray-100 transition"
+                >
+                  <ImagePlus size={24} />
+                </label>
 
-              <span className="text-sm text-gray-600 text-center">
-                Agregar imagen
-              </span>
-            </div>
+                <span className="text-sm text-gray-600 text-center">
+                  Agregar imagen
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -360,7 +361,9 @@ function CreateProduct() {
 
         {/* descripcion */}
         <div>
-          <label className="block font-medium mb-1 text-gray-500">Descripción</label>
+          <label className="block font-medium mb-1 text-gray-500">
+            Descripción
+          </label>
 
           <textarea
             className="w-full border rounded-lg p-2 border-gray-500"
@@ -414,7 +417,7 @@ function CreateProduct() {
             <pre className="whitespace-pre-wrap text-sm">{previewMessage}</pre>
           </div>
         )}
-         <div className="flex justify-between items-center">
+        <div className="flex justify-between items-center">
           <h2 className="font-semibold">Crear Producto</h2>
 
           <button
