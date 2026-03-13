@@ -123,6 +123,21 @@ function EditProduct() {
     return () => socket.off("uploadProgress");
   }, []);
 
+  useEffect(() => {
+    // si no hay existentes y hay nuevas
+    if (existingImages.length === 0 && newImages.length > 0) {
+      // si ninguna nueva es principal
+      if (!newImages.some((img) => img.isMain)) {
+        const updated = newImages.map((img, i) => ({
+          ...img,
+          isMain: i === 0,
+        }));
+
+        setNewImages(updated);
+      }
+    }
+  }, [existingImages, newImages]);
+
   const totalImages = existingImages.length + newImages.length;
 
   const handleImages = (e) => {
@@ -155,6 +170,15 @@ function EditProduct() {
         url: URL.createObjectURL(file),
         isMain: false,
       }));
+
+      // si no hay imágenes existentes ni nuevas, la primera pasa a ser principal
+      if (
+        existingImages.length === 0 &&
+        prev.length === 0 &&
+        mapped.length > 0
+      ) {
+        mapped[0].isMain = true;
+      }
 
       return [...prev, ...mapped];
     });
