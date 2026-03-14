@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import {
   getProductsRequest,
   removeProductRequest,
+  soldOutProductRequest,
 } from "../../services/productService";
 import toast from "react-hot-toast";
 import { MoreVertical, Pencil, Trash2, Eye, PackageX, X } from "lucide-react";
@@ -16,7 +17,7 @@ function Products() {
   const [error, setError] = useState(null);
   const [initialLoading, setInitialLoading] = useState(true);
   const [menuProduct, setMenuProduct] = useState(null);
-
+  const [updatingProduct, setUpdatingProduct] = useState(null);
   useEffect(() => {
     const fetchProducts = async () => {
       try {
@@ -65,9 +66,31 @@ function Products() {
     }
   };
 
-  const markAsSoldOut = (id) => {
-    toast("Producto marcado como agotado");
-    setMenuProduct(null);
+  const handlesoldOut = async (productId) => {
+    setUpdatingProduct(productId);
+
+    try {
+      const result = await soldOutProductRequest(productId);
+
+      // actualizar estado local
+      setProducts((prev) =>
+        prev.map((p) =>
+          p.id === productId ? { ...p, soldOut: result.soldOut } : p,
+        ),
+      );
+
+      toast.success(
+        result.soldOut
+          ? "Producto marcado como agotado"
+          : "Producto disponible",
+      );
+
+      setMenuProduct(null);
+    } catch {
+      toast.error("Error al actualizar");
+    } finally {
+      setUpdatingProduct(null);
+    }
   };
 
   if (initialLoading) {
@@ -161,6 +184,24 @@ function Products() {
                 <p className="text-xs text-gray-400">
                   {product.images?.length || 0} imágenes
                 </p>
+
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handlesoldOut(product.id);
+                  }}
+                  disabled={updatingProduct === product.id}
+                  className={`mt-3 px-4 py-2 rounded-lg font-semibold text-white disabled:opacity-50
+    ${product.soldOut ? "bg-red-500 hover:bg-red-600" : "bg-green-600 hover:bg-green-700"}
+  `}
+                >
+                  {updatingProduct === product.id
+                    ? "Actualizando..."
+                    : product.soldOut
+                      ? "Agotado"
+                      : "Disponible"}
+                </button>
               </div>
 
               {/* MENU BUTTON */}
@@ -221,11 +262,11 @@ function Products() {
               </button>
 
               <button
-                onClick={() => markAsSoldOut(menuProduct.id)}
+                onClick={() => handlesoldOut(menuProduct.id)}
                 className="flex items-center gap-3 w-full px-4 py-3 hover:bg-gray-100 rounded-lg"
               >
                 <PackageX size={18} />
-                Marcar como agotado
+                 {menuProduct.soldOut ? "Marcar como disponible" : "Marcar como agotado"}
               </button>
 
               <button

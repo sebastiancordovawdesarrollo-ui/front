@@ -34,6 +34,11 @@ export const removeProductRequest = async (id) => {
   return response.data;
 };
 
+export const soldOutProductRequest = async (id) => {
+  const response = await api.patch(`/products/${id}/sold-out`);
+  return response.data;
+};
+
 export const editProductRequest = async (id, data) => {
   const response = await api.put(`/products/${id}`, data);
   return response.data;
