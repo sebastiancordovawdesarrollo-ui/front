@@ -1,20 +1,27 @@
 import { io } from "socket.io-client";
 
 const URL = import.meta.env.VITE_URL_BACKEND;
-console.log(URL)
-export const socket = io(URL, {
-  autoConnect: true, 
-  transports: ["websocket"]
-});
+let socket;
 
-// Listener de prueba
-socket.on("connect", () => {
+export const connectSocket = () => {
+  if (!socket) {
+    socket = io(URL, {
+      transports: ["websocket"],
+    });
 
-  const userId = localStorage.getItem("userId");
-  console.log("entra 0",userId)
-  if (userId) {
-    console.log("entra")
-    socket.emit("joinUserRoom", userId);
+    socket.on("connect", () => {
+      const userId = localStorage.getItem("userId");
+      console.log("Conectado al socket");
+
+      if (userId) {
+        socket.emit("joinUserRoom", userId);
+      }
+    });
+
+    socket.on("connect_error", (error) => {
+      console.log("Error al conectar:", error.message);
+    });
   }
 
-});
+  return socket;
+};

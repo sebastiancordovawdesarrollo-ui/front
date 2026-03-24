@@ -3,12 +3,18 @@ import { useForm } from "react-hook-form";
 import {
   updateProfileRequest,
   getUserByIdRequest,
+  deleteProfileImageRequest,
 } from "../../services/userService";
 import toast from "react-hot-toast";
+import { ImagePlus, X } from "lucide-react";
+import { validateImageFile } from "../../utils/fileValidation";
 
 function Profile() {
   const [initialLoading, setInitialLoading] = useState(true);
   const toastIdRef = useRef(null);
+  const [newImage, setNewImage] = useState([]);
+  const oldImg = useRef(false);
+  const [url, setUrl] = useState("");
 
   const {
     register,
@@ -35,6 +41,28 @@ function Profile() {
     toastIdRef.current = null;
   };
 
+  const handleImage = (e) => {
+    console.log(e.target.files[0]);
+    const { valid, error } = validateImageFile(e.target.files[0]);
+
+    if (error === "type") {
+      showError(`${e.target.files[0].name} no es una imagen válida`);
+    }
+
+    if (error === "size") {
+      showError(`${e.target.files[0].name} supera los 20MB`);
+    }
+
+    if (valid) {
+      setNewImage({
+        file: e.target.files[0],
+        url: URL.createObjectURL(e.target.files[0]),
+      });
+      setUrl(URL.createObjectURL(e.target.files[0]));
+      e.target.value = null;
+    }
+  };
+
   const onSubmit = async (data) => {
     showLoading("Actualizando perfil...");
 
@@ -43,6 +71,13 @@ function Profile() {
       formData.append("name", data.name);
       formData.append("storeName", data.storeName);
       formData.append("phone", data.phone);
+      formData.append("images", newImage.file || "");
+
+      if (newImage.file) {
+        oldImg.current = true;
+      }
+
+      console.log([...formData]);
 
       await updateProfileRequest(formData);
 
@@ -58,15 +93,52 @@ function Profile() {
 
     try {
       const user = await getUserByIdRequest(id);
-
       setValue("name", user.name || "");
       setValue("storeName", user.storeName || "");
       setValue("phone", user.phone || "");
+      setUrl(user.url || "");
+
+      if (user.url) {
+        oldImg.current = true;
+      }
 
       setInitialLoading(false);
     } catch {
       setInitialLoading(false);
+      oldImg.current = false;
       showError("Error cargando perfil");
+    }
+  };
+
+  const removeNewImage = (e) => {
+    console.log("NEW");
+    e.stopPropagation();
+    oldImg.current = false;
+    setNewImage({
+      file: null,
+      url: null,
+    });
+    setUrl("");
+  };
+
+  const removeOldImage = async (e) => {
+    console.log("OLD");
+    const id = localStorage.getItem("userId");
+    e.stopPropagation();
+    if (!confirm("¿Seguro de eliminar imagen?")) return;
+    showLoading("Eliminando imagen...");
+
+    try {
+      await deleteProfileImageRequest(id);
+      showSuccess("Imagen eliminada");
+      setNewImage({
+        file: null,
+        url: null,
+      });
+      setUrl("");
+      oldImg.current = false;
+    } catch {
+      showError("Error al eliminar imagen");
     }
   };
 
@@ -84,7 +156,6 @@ function Profile() {
 
   return (
     <div className="max-w-4xl mx-auto">
-
       <form
         onSubmit={handleSubmit(onSubmit)}
         className="px-6 pt-3 pb-6 space-y-2"
@@ -96,10 +167,56 @@ function Profile() {
           <button
             type="submit"
             disabled={isSubmitting}
-           className="bg-green-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-green-700 disabled:opacity-50"
+            className="bg-green-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-green-700 disabled:opacity-50"
           >
             {isSubmitting ? "Guardando..." : "Guardar"}
           </button>
+        </div>
+
+        <div>
+        {!oldImg.current && (
+        <input
+            id="imageUpload"
+            type="file"
+            accept="image/*"
+            onChange={handleImage}
+            className="hidden"
+          />
+          )}
+          
+          <div className="flex flex-col items-center justify-center">
+            <div className="w-40 relative flex flex-col items-center justify-center">
+              <label
+                htmlFor="imageUpload"
+                className="w-16 h-16 flex items-center justify-center relative rounded-full border-2 border-dashed cursor-pointer hover:bg-gray-100 transition"
+              >
+                {url ? (
+                  <img
+                    src={url}
+                    className="w-15 h-15 rounded-full object-cover absolute"
+                  />
+                ) : (
+                  <ImagePlus size={24} />
+                )}
+              </label>
+
+              {url && (
+                <button
+                  type="button"
+                  onClick={(e) =>
+                    oldImg.current ? removeOldImage(e) : removeNewImage(e)
+                  }
+                  className="absolute cursor-pointer -top-2 right-12 w-6 h-6 flex items-center justify-center rounded-full bg-black/60 text-white"
+                >
+                  <X size={14} />
+                </button>
+              )}
+
+              <span className="text-sm text-gray-600 text-center mt-2">
+                Agregar imagen
+              </span>
+            </div>
+          </div>
         </div>
 
         {/* Nombre */}

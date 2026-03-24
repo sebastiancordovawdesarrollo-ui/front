@@ -1,5 +1,4 @@
-import { socket } from "../../socket/socket";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   getProductsRequest,
@@ -18,51 +17,65 @@ function Products() {
   const [initialLoading, setInitialLoading] = useState(true);
   const [menuProduct, setMenuProduct] = useState(null);
   const [updatingProduct, setUpdatingProduct] = useState(null);
+  const toastIdRef = useRef(null);
+
+  const showLoading = (message) => {
+    if (!toastIdRef.current) {
+      toastIdRef.current = toast.loading(message);
+    } else {
+      toast.loading(message, { id: toastIdRef.current });
+    }
+  };
+
+  const showSuccess = (message) => {
+    toast.success(message, { id: toastIdRef.current });
+    toastIdRef.current = null;
+  };
+
+  const showError = (message) => {
+    toast.error(message, { id: toastIdRef.current });
+    toastIdRef.current = null;
+  };
+
   useEffect(() => {
+    console.log("entrando effects");
     const fetchProducts = async () => {
       try {
         setLoading(true);
 
         const data = await getProductsRequest();
-
         if (Array.isArray(data)) {
           setProducts(data);
           setError(null);
           setInitialLoading(false);
+          setLoading(false);
         } else {
-          setError("Formato de respuesta incorrecto del servidor");
+          showError("Formato de respuesta incorrecto del servidor");
         }
       } catch (err) {
-        setError("Error al cargar los productos");
-      } finally {
-        setLoading(false);
+        console.log("entra 2 ");
+        showError("Error al cargar los productos");
+      } finally { 
+        setInitialLoading(false);
       }
     };
 
     fetchProducts();
   }, []);
 
-  useEffect(() => {
-    socket.on("productDeleted", (deletedProduct) => {
-      setProducts((prev) => prev.filter((p) => p.id !== deletedProduct.id));
-    });
-
-    return () => socket.off("productDeleted");
-  }, []);
-
   const handleDelete = async (productId, productName) => {
     if (!confirm(`¿Eliminar "${productName}"?`)) return;
 
-    const toastId = toast.loading("Eliminando producto...");
+    const toastId =showLoading("Eliminando producto...");
 
     try {
       await removeProductRequest(productId);
 
-      toast.success("Producto eliminado", { id: toastId });
+      showSuccess("Producto eliminado", { id: toastId });
 
       setMenuProduct(null);
     } catch {
-      toast.error("Error al eliminar", { id: toastId });
+      showError("Error al eliminar", { id: toastId });
     }
   };
 
@@ -79,7 +92,7 @@ function Products() {
         ),
       );
 
-      toast.success(
+      showSuccess(
         result.soldOut
           ? "Producto marcado como agotado"
           : "Producto disponible",
@@ -87,7 +100,7 @@ function Products() {
 
       setMenuProduct(null);
     } catch {
-      toast.error("Error al actualizar");
+      showError("Error al actualizar");
     } finally {
       setUpdatingProduct(null);
     }
@@ -266,7 +279,9 @@ function Products() {
                 className="flex items-center gap-3 w-full px-4 py-3 hover:bg-gray-100 rounded-lg"
               >
                 <PackageX size={18} />
-                 {menuProduct.soldOut ? "Marcar como disponible" : "Marcar como agotado"}
+                {menuProduct.soldOut
+                  ? "Marcar como disponible"
+                  : "Marcar como agotado"}
               </button>
 
               <button

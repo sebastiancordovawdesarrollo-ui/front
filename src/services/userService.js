@@ -14,3 +14,9 @@ export const updateProfileRequest = async (
   });
   return response.data;
 };
+
+export const deleteProfileImageRequest = async (userId) => {
+  const response = await api.delete(`/profile/image`);
+  return response.data;
+};
+

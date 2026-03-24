@@ -4,11 +4,13 @@ import toast from "react-hot-toast";
 import { useForm } from "react-hook-form";
 
 import { createProductRequest } from "../../services/productService";
-import { socket } from "../../socket/socket";
+import { connectSocket } from "../../socket/socket";
 
 import { validateImages } from "../../utils/fileValidation";
 import { templates } from "../../utils/productTemplates";
 import { generateDescription } from "../../utils/generateDescription";
+
+const socket = connectSocket();
 
 function CreateProduct() {
   const {

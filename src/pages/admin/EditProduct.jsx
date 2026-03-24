@@ -10,11 +10,13 @@ import {
   deleteProductImageRequest,
 } from "../../services/productService";
 
-import { socket } from "../../socket/socket";
+import { connectSocket } from "../../socket/socket";
 
 import { validateImages } from "../../utils/fileValidation";
 import { templates } from "../../utils/productTemplates";
 import { generateDescription } from "../../utils/generateDescription";
+
+const socket = connectSocket();
 
 function EditProduct() {
   const { id } = useParams();

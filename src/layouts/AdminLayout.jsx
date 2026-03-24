@@ -4,14 +4,8 @@ import { useState } from "react";
 import ButtonLogout from "../components/ui/ButtonLogout";
 
 function AdminLayout() {
-  const { isAuthenticated } = useSelector((state) => state.auth);
   const [open, setOpen] = useState(false);
-
   const closeMenu = () => setOpen(false);
-
-  if (!isAuthenticated) {
-    return <Navigate to="/auth/login" />;
-  }
 
   return (
     <div className="flex h-screen bg-white">
